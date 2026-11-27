@@ -4,6 +4,8 @@ import { api, logout } from '../services/api.js';
 import { useModal } from '../components/ModalProvider.jsx';
 import { markDashboardMounted, markBootstrapStart, markBootstrapDone, logBgPrefetch } from '../utils/perfTracker.js';
 import { Menu, X, Copy, Download, ChevronDown, ChevronUp, AlertTriangle, ShieldAlert, Loader2, FileText, ExternalLink, Shield } from "lucide-react";
+import CoachOnboardingTour from '../components/CoachOnboardingTour.jsx';
+import { DEMO_STUDENT_ID, DEMO_STUDENT_CARD, DEMO_ROUTINE_CARD } from '../utils/onboardingDemoData.js';
 
 const WorkoutBuilder = React.lazy(() => import('./WorkoutBuilder.jsx'));
 const StudentProgress = React.lazy(() => import('./StudentProgress.jsx'));
@@ -106,7 +108,54 @@ export default function CoachDashboard() {
   const [loadingAction, setLoadingAction] = useState(null);
   const [assignMenuOpenId, setAssignMenuOpenId] = useState(null);
   const [selectedStudentsForAssign, setSelectedStudentsForAssign] = useState([]);
+  const [isTourActive, setIsTourActive] = useState(false);
+  const [tourDemoCard, setTourDemoCard] = useState(false);
+  const [tourProgressTab, setTourProgressTab] = useState(null);
+  const autoTourCheckedRef = useRef(false);
   const modal = useModal();
+
+  useEffect(() => {
+    if (!bootstrapQuery.isSuccess || autoTourCheckedRef.current) return;
+    if (!profile?.id_usuario) return;
+    autoTourCheckedRef.current = true;
+    const localDone = localStorage.getItem(`syncro_onboarding_done_${profile.id_usuario}`) === 'true';
+    if (profile.onboarding_completado === false && !localDone) {
+      setIsTourActive(true);
+    }
+  }, [bootstrapQuery.isSuccess, profile]);
+
+  const handleTourNavigateState = React.useCallback(({ panel, openInvite, demoStudent, useDemoCard, progressTab }) => {
+    setIsMobileMenuOpen(false);
+    setActivePanel(panel);
+    setIsInviteOpen(Boolean(openInvite));
+    setTourDemoCard(Boolean(useDemoCard));
+    setTourProgressTab(progressTab || null);
+
+    if (demoStudent) {
+      setSelectedStudentId(students.length > 0 ? students[0].id_usuario : DEMO_STUDENT_ID);
+    } else {
+      setSelectedStudentId(null);
+    }
+  }, [students]);
+
+  const handleFinishTour = React.useCallback(async () => {
+    setIsTourActive(false);
+    setTourDemoCard(false);
+    setTourProgressTab(null);
+    setSelectedStudentId(null);
+    setActivePanel('students');
+
+    if (profile?.id_usuario) {
+      localStorage.setItem(`syncro_onboarding_done_${profile.id_usuario}`, 'true');
+    }
+    try {
+      await api.patch('/api/v1/coaches/onboarding', { completado: true });
+      queryClient.invalidateQueries({ queryKey: ['coachProfile'] });
+      queryClient.invalidateQueries({ queryKey: ['coachBootstrap'] });
+    } catch (e) {
+      console.error('Error guardando onboarding:', e);
+    }
+  }, [profile, queryClient]);
 
   const handleCancelSubscription = async () => {
     if (cancelConfirmText.trim() !== "CANCELAR") return;
@@ -511,15 +560,17 @@ export default function CoachDashboard() {
             )}
           </button>
           <button onClick={() => setActivePanel('tutorial')} className={`px-3 py-2 rounded-xl text-xs font-bold transition-all ${activePanel === 'tutorial' ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white hover:bg-zinc-800/50'} ml-2`}>Cómo usar</button>
-          <button onClick={() => { setEditingRoutine(null); setIsBuildingRoutine(true); }} onMouseEnter={() => queryClient.prefetchQuery({ queryKey: ['exercises'], queryFn: () => api.get('/api/v1/exercises') })} className="px-3 py-2 rounded-xl text-xs font-bold transition-all bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-500/20 ml-2">Crear Rutina</button>
-          <button onClick={() => setShowImportModal(true)} className="px-3 py-2 rounded-xl text-xs font-bold transition-all bg-amber-500 hover:bg-amber-400 text-black shadow-lg shadow-amber-500/20 ml-1" title="Importar rutina desde Excel, CSV, Word o PDF">Importar Rutina</button>
+          <div data-tour="routine-actions" className="flex items-center">
+            <button onClick={() => { setEditingRoutine(null); setIsBuildingRoutine(true); }} onMouseEnter={() => queryClient.prefetchQuery({ queryKey: ['exercises'], queryFn: () => api.get('/api/v1/exercises') })} className="px-3 py-2 rounded-xl text-xs font-bold transition-all bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-500/20 ml-2">Crear Rutina</button>
+            <button onClick={() => setShowImportModal(true)} className="px-3 py-2 rounded-xl text-xs font-bold transition-all bg-amber-500 hover:bg-amber-400 text-black shadow-lg shadow-amber-500/20 ml-1" title="Importar rutina desde Excel, CSV, Word o PDF">Importar Rutina</button>
+          </div>
           <button onClick={() => setActivePanel('profile')} className={`px-3 py-2 rounded-xl text-xs font-bold transition-all ${activePanel === 'profile' ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white hover:bg-zinc-800/50'} ml-2`}>Perfil</button>
           <button onClick={logout} className="px-3 py-2 rounded-xl text-xs font-bold text-red-400 hover:bg-red-500/10 transition-all border border-red-500/10 ml-2">Salir</button>
         </nav>
 
         {/* Hamburger icon for mobile */}
         <div className="md:hidden flex items-center">
-          <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="text-zinc-400 hover:text-white p-2">
+          <button data-tour="mobile-menu-btn" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="text-zinc-400 hover:text-white p-2">
             {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
         </div>
@@ -586,12 +637,12 @@ export default function CoachDashboard() {
                 Volver a Mis Alumnos
               </button>
               <React.Suspense fallback={<ModuleLoader />}>
-                <StudentProgress studentId={selectedStudentId} />
+                <StudentProgress studentId={selectedStudentId} forcedTab={tourProgressTab} />
               </React.Suspense>
             </div>
           ) : (
           <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="glass-card rounded-2xl p-6 shadow-lg md:col-span-1 flex flex-col gap-4 order-2 md:order-1">
+            <div data-tour="invite-card" className="glass-card rounded-2xl p-6 shadow-lg md:col-span-1 flex flex-col gap-4 order-2 md:order-1">
               <div 
                 className="flex items-center justify-between cursor-pointer" 
                 onClick={() => setIsInviteOpen(!isInviteOpen)}
@@ -744,7 +795,7 @@ export default function CoachDashboard() {
                 </div>
               )}
             </div>
-            <div className="glass-card rounded-2xl p-6 shadow-lg md:col-span-2 flex flex-col gap-6 order-1 md:order-2">
+            <div data-tour="students-list" className="glass-card rounded-2xl p-6 shadow-lg md:col-span-2 flex flex-col gap-6 order-1 md:order-2">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div 
                   className="flex items-center justify-between cursor-pointer sm:cursor-auto"
@@ -769,12 +820,12 @@ export default function CoachDashboard() {
               
               {isStudentsOpen && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-in fade-in duration-300">
-                {students.filter(alumno => {
+                {(students.length === 0 && tourDemoCard ? [DEMO_STUDENT_CARD] : students).filter(alumno => {
                   const search = searchTerm.toLowerCase();
                   const nameEmailMatch = alumno.usuario.email.toLowerCase().includes(search);
                   const tagMatch = alumno.clasificacion && alumno.clasificacion.toLowerCase().includes(search);
                   return nameEmailMatch || tagMatch;
-                }).length === 0 ? <p className="col-span-2 text-center text-zinc-500 text-sm">No se encontraron alumnos.</p> : students.filter(alumno => {
+                }).length === 0 ? <p className="col-span-2 text-center text-zinc-500 text-sm">No se encontraron alumnos.</p> : (students.length === 0 && tourDemoCard ? [DEMO_STUDENT_CARD] : students).filter(alumno => {
                   const search = searchTerm.toLowerCase();
                   const nameEmailMatch = alumno.usuario.email.toLowerCase().includes(search);
                   const tagMatch = alumno.clasificacion && alumno.clasificacion.toLowerCase().includes(search);
@@ -946,7 +997,7 @@ export default function CoachDashboard() {
               </select>
             </div>
 
-            <div className="bg-zinc-900/60 border border-zinc-800/40 p-4 rounded-xl flex flex-col gap-4">
+            <div data-tour="exercises-custom-form" className="bg-zinc-900/60 border border-zinc-800/40 p-4 rounded-xl flex flex-col gap-4">
               <h3 className="text-sm font-bold text-emerald-500 uppercase tracking-widest">Crear Ejercicio Personalizado</h3>
               <form onSubmit={handleCreateExercise} className="flex flex-col gap-3">
                 <input type="text" name="nombre" placeholder="Nombre del Ejercicio (Ej. Remo Pendlay)" required className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-4 py-2 text-sm text-zinc-200" />
@@ -1034,10 +1085,10 @@ export default function CoachDashboard() {
         )}
 
         {activePanel === 'routines' && (
-          <section className="glass-card rounded-2xl p-6 shadow-lg flex flex-col gap-6">
+          <section data-tour="routines-list" className="glass-card rounded-2xl p-6 shadow-lg flex flex-col gap-6">
             <h2 className="text-lg font-bold text-zinc-100">Mis Rutinas Activas</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-               {routines.map(rut => (
+               {(routines.length === 0 && tourDemoCard ? [DEMO_ROUTINE_CARD] : routines).map(rut => (
                  <div key={rut.id_rutina} className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800/40 flex flex-col gap-3">
                    <div className="flex justify-between items-start">
                      <div>
@@ -1136,13 +1187,13 @@ export default function CoachDashboard() {
 
         {activePanel === 'finances' && (
           <React.Suspense fallback={<ModuleLoader />}>
-            <FinancesPanel students={students} api={api} loadStudents={() => queryClient.invalidateQueries({ queryKey: ['students'] })} modal={modal} profile={profile} gymConfig={gymConfig} />
+            <FinancesPanel students={students} api={api} loadStudents={() => queryClient.invalidateQueries({ queryKey: ['students'] })} modal={modal} profile={profile} gymConfig={gymConfig} tourDemoMode={tourDemoCard} />
           </React.Suspense>
         )}
 
         {activePanel === 'tutorial' && (
           <React.Suspense fallback={<ModuleLoader />}>
-            <TutorialPanel />
+            <TutorialPanel onStartInteractiveTour={() => setIsTourActive(true)} />
           </React.Suspense>
         )}
 
@@ -1232,6 +1283,7 @@ export default function CoachDashboard() {
                 </div>
               </div>
               
+              <div data-tour="profile-finance-config" className="flex flex-col gap-4">
               <div className="p-4 border border-zinc-800 bg-zinc-900/50 rounded-xl flex flex-col gap-4">
                  <h3 className="text-sm font-bold text-emerald-400">Configuración Financiera (Alumnos)</h3>
                  <p className="text-xs text-zinc-500">Define cómo cobras a tus alumnos para que el panel financiero calcule tus ingresos esperados.</p>
@@ -1294,9 +1346,9 @@ export default function CoachDashboard() {
                        className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white" 
                      />
                     </div>
-                 </div>
+                  </div>
+               </div>
               </div>
-
               <div className="flex flex-col gap-1">
                 <label className="text-xs text-zinc-400 font-semibold">Biografía / Descripción</label>
                 <textarea name="biografia" defaultValue={profile.biografia || ""} placeholder="Cuéntale a tus alumnos sobre ti..." className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white h-24 resize-none" />
@@ -1307,9 +1359,11 @@ export default function CoachDashboard() {
             </form>
 
             <div className="border-t border-zinc-800 my-4" />
-            <React.Suspense fallback={<ModuleLoader />}>
-              <GymConfigPanel />
-            </React.Suspense>
+            <div data-tour="profile-gym-mode">
+              <React.Suspense fallback={<ModuleLoader />}>
+                <GymConfigPanel />
+              </React.Suspense>
+            </div>
 
             {/* ZONA PELIGROSA: CANCELACIÓN DE SUSCRIPCIÓN */}
             <div className="border-t border-zinc-800/80 my-2" />
@@ -1472,6 +1526,14 @@ export default function CoachDashboard() {
           </div>
         </div>
       )}
+
+      <CoachOnboardingTour
+        isOpen={isTourActive}
+        onClose={handleFinishTour}
+        onComplete={handleFinishTour}
+        onNavigateState={handleTourNavigateState}
+        invitationsCount={invitations.length}
+      />
     </div>
   );
 }

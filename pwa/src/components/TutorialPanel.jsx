@@ -2,10 +2,10 @@ import React, { useState } from 'react';
 import { 
   Users, QrCode, Link as LinkIcon, Mail, Dumbbell, ClipboardList, 
   CheckCircle, DollarSign, Settings, RefreshCcw, Handshake, AlertCircle,
-  ChevronDown, ChevronUp, Check, MousePointerClick, Smartphone, Apple
+  ChevronDown, ChevronUp, Check, MousePointerClick, Smartphone, Apple, PlayCircle
 } from 'lucide-react';
 
-export default function TutorialPanel({ userType = 'coach' }) {
+export default function TutorialPanel({ userType = 'coach', onStartInteractiveTour }) {
   const [openSections, setOpenSections] = useState({
     instalar: true,
     alumnos: userType === 'coach',
@@ -23,20 +23,32 @@ export default function TutorialPanel({ userType = 'coach' }) {
 
   return (
     <div className="flex flex-col gap-6 animate-fade-in w-full max-w-4xl mx-auto">
-      <div className="glass-card rounded-2xl p-6 shadow-lg border border-zinc-800">
-        <h2 className="text-xl font-bold text-white flex items-center gap-2 mb-2">
-          <MousePointerClick className="text-blue-500 w-6 h-6" />
-          Cómo Usar Syncro
-        </h2>
-        <p className="text-sm text-zinc-400">
-          {userType === 'coach' 
-            ? 'Bienvenido a la guía rápida. Aquí aprenderás a instalar la app, gestionar a tus alumnos, crear rutinas y llevar el control de tus finanzas.'
-            : 'Bienvenido a la guía rápida. Aquí aprenderás cómo instalar la aplicación en tu celular para tener acceso directo a tus entrenamientos.'}
-        </p>
+      <div className="glass-card rounded-2xl p-6 shadow-lg border border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-bold text-white flex items-center gap-2 mb-2">
+            <MousePointerClick className="text-blue-500 w-6 h-6" />
+            Cómo Usar Syncro
+          </h2>
+          <p className="text-sm text-zinc-400">
+            {userType === 'coach' 
+              ? 'Bienvenido a la guía rápida. Aquí aprenderás a instalar la app, gestionar a tus alumnos, crear rutinas y llevar el control de tus finanzas.'
+              : 'Bienvenido a la guía rápida. Aquí aprenderás cómo instalar la aplicación en tu celular para tener acceso directo a tus entrenamientos.'}
+          </p>
+        </div>
+        {userType === 'coach' && onStartInteractiveTour && (
+          <button
+            type="button"
+            onClick={onStartInteractiveTour}
+            className="shrink-0 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold flex items-center gap-2 shadow-lg shadow-blue-500/20 transition-all cursor-pointer"
+          >
+            <PlayCircle className="w-4 h-4" />
+            Iniciar Tour Interactivo
+          </button>
+        )}
       </div>
 
       {/* SECCIÓN 0: INSTALAR APP */}
-      <div className="glass-card rounded-2xl shadow-lg border border-zinc-800 overflow-hidden">
+      <div data-tour="pwa-install-card" className="glass-card rounded-2xl shadow-lg border border-zinc-800 overflow-hidden">
         <div 
           className="p-6 flex items-center justify-between cursor-pointer bg-zinc-900/40 hover:bg-zinc-800/60 transition-colors"
           onClick={() => toggleSection('instalar')}

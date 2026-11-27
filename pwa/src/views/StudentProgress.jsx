@@ -4,6 +4,14 @@ import { api } from '../services/api.js';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, LineChart, Line, XAxis, YAxis, CartesianGrid, Legend } from 'recharts';
 import SessionHistory from '../components/SessionHistory.jsx';
 import StudentEvaluations from './StudentEvaluations.jsx';
+import {
+  DEMO_STUDENT_ID,
+  DEMO_STATS,
+  DEMO_LEAGUES,
+  DEMO_PROGRESS_CHART,
+  DEMO_ATTENDANCE,
+  DEMO_HISTORY,
+} from '../utils/onboardingDemoData.js';
 
 // Helper para obtener estilo visual según el nivel
 const getTierStyle = (tier) => {
@@ -27,32 +35,40 @@ const ShieldIcon = ({ className }) => (
   </svg>
 );
 
-export default function StudentProgress({ studentId }) {
+export default function StudentProgress({ studentId, forcedTab }) {
   const [selectedExercise, setSelectedExercise] = React.useState('');
-  const [progressTab, setProgressTab] = React.useState('training'); // training, evaluations
+  const [progressTab, setProgressTab] = React.useState(forcedTab || 'training'); // training, evaluations
+  const isDemo = studentId === DEMO_STUDENT_ID;
+
+  React.useEffect(() => {
+    if (forcedTab) {
+      setProgressTab(forcedTab);
+    }
+  }, [forcedTab]);
+
   const { data: stats, isLoading: loadingStats } = useQuery({
     queryKey: ['studentStats', studentId || 'me'],
-    queryFn: () => api.get(studentId ? `/api/v1/coaches/students/${studentId}/stats` : '/api/v1/students/me/stats')
+    queryFn: () => isDemo ? DEMO_STATS : api.get(studentId ? `/api/v1/coaches/students/${studentId}/stats` : '/api/v1/students/me/stats')
   });
 
   const { data: leagues, isLoading: loadingLeagues } = useQuery({
     queryKey: ['studentLeagues', studentId || 'me'],
-    queryFn: () => api.get(studentId ? `/api/v1/coaches/students/${studentId}/league` : '/api/v1/students/me/league')
+    queryFn: () => isDemo ? DEMO_LEAGUES : api.get(studentId ? `/api/v1/coaches/students/${studentId}/league` : '/api/v1/students/me/league')
   });
 
   const { data: chartData, isLoading: loadingChart } = useQuery({
     queryKey: ['studentChart', studentId || 'me'],
-    queryFn: () => api.get(studentId ? `/api/v1/coaches/students/${studentId}/progress_chart` : '/api/v1/students/me/progress_chart')
+    queryFn: () => isDemo ? DEMO_PROGRESS_CHART : api.get(studentId ? `/api/v1/coaches/students/${studentId}/progress_chart` : '/api/v1/students/me/progress_chart')
   });
 
   const { data: attendanceData, isLoading: loadingAttendance } = useQuery({
     queryKey: ['studentAttendance', studentId || 'me'],
-    queryFn: () => api.get(studentId ? `/api/v1/coaches/students/${studentId}/attendance` : '/api/v1/students/me/attendance')
+    queryFn: () => isDemo ? DEMO_ATTENDANCE : api.get(studentId ? `/api/v1/coaches/students/${studentId}/attendance` : '/api/v1/students/me/attendance')
   });
 
   const { data: historyData, isLoading: loadingHistory } = useQuery({
     queryKey: ['studentHistory', studentId || 'me'],
-    queryFn: () => api.get(studentId ? `/api/v1/coaches/students/${studentId}/history` : '/api/v1/students/me/history')
+    queryFn: () => isDemo ? DEMO_HISTORY : api.get(studentId ? `/api/v1/coaches/students/${studentId}/history` : '/api/v1/students/me/history')
   });
 
   const availableExercises = chartData ? [...new Set(chartData.map(d => d.ejercicio_nombre))] : [];
@@ -113,7 +129,7 @@ export default function StudentProgress({ studentId }) {
       {progressTab === 'evaluations' ? (
         <StudentEvaluations providedStudentId={studentId} />
       ) : (
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 auto-rows-min">
+      <div data-tour="student-progress-training" className="grid grid-cols-1 lg:grid-cols-12 gap-4 auto-rows-min">
 
       {/* ASISTENCIA HERO */}
       <div className="lg:col-span-12 border border-zinc-800 bg-zinc-900 p-6 md:p-10 flex flex-col">

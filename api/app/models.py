@@ -56,6 +56,9 @@ class Entrenador(Base):
     gym_monto_clases         = Column(Numeric(10, 2), nullable=True)
     gym_paquetes_clases      = Column(JSON, default=list, server_default='[]')
 
+    # Onboarding / Primer uso guiado
+    onboarding_completado    = Column(Boolean, default=False, server_default='false', nullable=False)
+
     usuario = relationship("Usuario")
 
 class PagoEntrenador(Base):

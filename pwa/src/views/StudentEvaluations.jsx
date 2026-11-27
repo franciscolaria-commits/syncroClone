@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Camera, Activity, FileText, Upload, Plus, Trash2, CheckCircle2, X } from 'lucide-react';
 import { api } from '../services/api.js';
+import { DEMO_STUDENT_ID, DEMO_PHYSICAL_EVALS, DEMO_BODY_COMPS } from '../utils/onboardingDemoData.js';
 
 const StudentEvaluations = ({ providedStudentId }) => {
   const [activeTab, setActiveTab] = useState('fisico');
@@ -43,6 +44,12 @@ const StudentEvaluations = ({ providedStudentId }) => {
   }, [studentId, activeTab]);
 
   const fetchData = async () => {
+    if (studentId === DEMO_STUDENT_ID) {
+      if (activeTab === 'fisico') setPhysicalEvals(DEMO_PHYSICAL_EVALS);
+      if (activeTab === 'cuerpo') setBodyComps(DEMO_BODY_COMPS);
+      if (activeTab === 'fotos') setVisuals([]);
+      return;
+    }
     try {
       let endpoint = '';
       if (activeTab === 'fisico') endpoint = 'physical';
@@ -127,7 +134,7 @@ const StudentEvaluations = ({ providedStudentId }) => {
   };
 
   return (
-    <div className="w-full text-white">
+    <div data-tour="student-evaluations-panel" className="w-full text-white">
       <div className="flex gap-2 mb-6 border-b border-zinc-800 pb-2">
         <button onClick={() => {setActiveTab('fisico'); setShowForm(false);}} className={`px-4 py-2 rounded text-xs font-bold uppercase transition-colors ${activeTab === 'fisico' ? 'bg-zinc-800 text-emerald-400' : 'text-zinc-500 hover:text-zinc-300'}`}>Físico</button>
         <button onClick={() => {setActiveTab('cuerpo'); setShowForm(false);}} className={`px-4 py-2 rounded text-xs font-bold uppercase transition-colors ${activeTab === 'cuerpo' ? 'bg-zinc-800 text-emerald-400' : 'text-zinc-500 hover:text-zinc-300'}`}>Cuerpo</button>

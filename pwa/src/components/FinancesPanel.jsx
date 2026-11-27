@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, DollarSign, Ban, CheckCircle, MessageCircle, BarChart2, TrendingUp, Users, Dumbbell, Ticket } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
+import { DEMO_FINANCE_SUMMARY, DEMO_PAYMENT_ROW } from '../utils/onboardingDemoData.js';
 
-export default function FinancesPanel({ students, api, loadStudents, modal, profile, gymConfig }) {
+export default function FinancesPanel({ students, api, loadStudents, modal, profile, gymConfig, tourDemoMode = false }) {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [payments, setPayments] = useState([]);
   const [summary, setSummary] = useState(null);
@@ -286,7 +287,10 @@ export default function FinancesPanel({ students, api, loadStudents, modal, prof
     window.open(wurl, '_blank');
   };
 
-  const safePayments = Array.isArray(payments) ? payments : [];
+  const realPayments = Array.isArray(payments) ? payments : [];
+  const isShowingDemo = tourDemoMode && realPayments.length === 0;
+  const safePayments = isShowingDemo ? [DEMO_PAYMENT_ROW] : realPayments;
+  const effectiveSummary = isShowingDemo ? DEMO_FINANCE_SUMMARY : summary;
   
   const filteredPayments = safePayments.filter(p => {
     if (searchQuery.trim()) {
@@ -314,7 +318,7 @@ export default function FinancesPanel({ students, api, loadStudents, modal, prof
   const gymStudentsPorClases = safePayments.filter(p => p.tipo_membresia === 'por_clases');
   const gymStudentsSinClases = gymStudentsPorClases.filter(p => (p.clases_restantes || 0) <= 2);
 
-  const chartData = summary ? [...summary.historial].reverse().slice(-chartMonths) : [];
+  const chartData = effectiveSummary ? [...effectiveSummary.historial].reverse().slice(-chartMonths) : [];
 
   return (
     <div className="space-y-6">
@@ -397,36 +401,36 @@ export default function FinancesPanel({ students, api, loadStudents, modal, prof
       )}
 
       {/* KPIs */}
-      {summary && (
-        <div className={`grid grid-cols-1 md:grid-cols-2 gap-4 ${isGymMode ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
+      {effectiveSummary && (
+        <div data-tour="finances-summary" className={`grid grid-cols-1 md:grid-cols-2 gap-4 ${isGymMode ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
           <div className="glass-card p-6 rounded-2xl flex flex-col gap-2 relative overflow-hidden">
              <div className="absolute top-0 right-0 p-4 opacity-20"><DollarSign className="w-16 h-16 text-emerald-500"/></div>
              <p className="text-zinc-400 text-sm font-medium z-10">Ingresos del Mes</p>
-             <h3 className="text-3xl font-black text-emerald-400 z-10">${summary.ingreso_real_mes}</h3>
+             <h3 className="text-3xl font-black text-emerald-400 z-10">${effectiveSummary.ingreso_real_mes}</h3>
           </div>
           <div className="glass-card p-6 rounded-2xl flex flex-col gap-2 relative overflow-hidden">
              <div className="absolute top-0 right-0 p-4 opacity-20"><TrendingUp className="w-16 h-16 text-orange-500"/></div>
              <p className="text-zinc-400 text-sm font-medium z-10">Pendiente de Cobro</p>
-             <h3 className="text-3xl font-black text-orange-400 z-10">${summary.deuda_pendiente !== null ? summary.deuda_pendiente : '---'}</h3>
-             {summary.deuda_pendiente === null && <p className="text-xs text-zinc-500">Configura tu tarifa en Perfil</p>}
+             <h3 className="text-3xl font-black text-orange-400 z-10">${effectiveSummary.deuda_pendiente !== null ? effectiveSummary.deuda_pendiente : '---'}</h3>
+             {effectiveSummary.deuda_pendiente === null && <p className="text-xs text-zinc-500">Configura tu tarifa en Perfil</p>}
           </div>
           <div className="glass-card p-6 rounded-2xl flex flex-col gap-2 relative overflow-hidden">
              <div className="absolute top-0 right-0 p-4 opacity-20"><CheckCircle className="w-16 h-16 text-emerald-500"/></div>
              <p className="text-zinc-400 text-sm font-medium z-10">Alumnos Pagados</p>
-             <h3 className="text-3xl font-black text-zinc-100 z-10">{summary.alumnos_pagados}</h3>
+             <h3 className="text-3xl font-black text-zinc-100 z-10">{effectiveSummary.alumnos_pagados}</h3>
           </div>
           {!isGymMode && (
             <div className="glass-card p-6 rounded-2xl flex flex-col gap-2 relative overflow-hidden">
                <div className="absolute top-0 right-0 p-4 opacity-20"><Users className="w-16 h-16 text-zinc-500"/></div>
                <p className="text-zinc-400 text-sm font-medium z-10">Total Alumnos</p>
-               <h3 className="text-3xl font-black text-zinc-100 z-10">{summary.cant_alumnos}</h3>
+               <h3 className="text-3xl font-black text-zinc-100 z-10">{effectiveSummary.cant_alumnos}</h3>
             </div>
           )}
         </div>
       )}
 
       {/* Gráfico */}
-      {summary && summary.historial && summary.historial.length > 0 && (
+      {effectiveSummary && effectiveSummary.historial && effectiveSummary.historial.length > 0 && (
         <section className="glass-card rounded-2xl p-6 shadow-lg flex flex-col gap-4">
           <div className="flex justify-between items-center">
             <h2 className="text-lg font-bold text-zinc-100 flex items-center gap-2">

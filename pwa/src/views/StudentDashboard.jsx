@@ -373,7 +373,7 @@ export default function StudentDashboard() {
 
       )}
 
-      <PWAInstallBanner />
+      
 
       {profile?.usuario && !profile.usuario.telefono && (
 

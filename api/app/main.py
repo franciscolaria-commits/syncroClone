@@ -59,6 +59,18 @@ try:
         conn.execute(text("ALTER TABLE entrenadores ADD COLUMN IF NOT EXISTS fecha_cancelacion TIMESTAMP"))
         conn.execute(text("ALTER TABLE entrenadores ADD COLUMN IF NOT EXISTS prorroga_dias INTEGER DEFAULT 0"))
         conn.execute(text("ALTER TABLE entrenadores ADD COLUMN IF NOT EXISTS fecha_fin_prorroga TIMESTAMP"))
+        has_onboarding_col = conn.execute(text(
+            "SELECT 1 FROM information_schema.columns WHERE table_name = 'entrenadores' AND column_name = 'onboarding_completado'"
+        )).scalar()
+        if not has_onboarding_col:
+            conn.execute(text("ALTER TABLE entrenadores ADD COLUMN IF NOT EXISTS onboarding_completado BOOLEAN NOT NULL DEFAULT FALSE"))
+            conn.execute(text("""
+                UPDATE entrenadores
+                SET onboarding_completado = TRUE
+                WHERE EXISTS (SELECT 1 FROM alumnos WHERE alumnos.id_entrenador = entrenadores.id_usuario)
+                   OR EXISTS (SELECT 1 FROM rutinas WHERE rutinas.id_entrenador = entrenadores.id_usuario)
+                   OR EXISTS (SELECT 1 FROM invitaciones WHERE invitaciones.id_entrenador = entrenadores.id_usuario)
+            """))
         # Índices compuestos de alto rendimiento (Fase 2)
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_log_ligas_alumno_validacion ON log_ligas_alumnos (id_alumno, estado_validacion)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_alumnos_entrenador_activo ON alumnos (id_entrenador, estado_activo)"))

@@ -75,9 +75,13 @@ class EntrenadorBase(BaseModel):
     gym_monto_pase_libre: Optional[float] = None
     gym_monto_clases: Optional[float] = None
     gym_paquetes_clases: Optional[List[Any]] = None
+    onboarding_completado: Optional[bool] = False
 
 class EntrenadorUpdate(EntrenadorBase):
     pass
+
+class OnboardingStatusUpdate(BaseModel):
+    completado: bool = True
 
 class EntrenadorOut(EntrenadorBase):
     id_usuario: UUID

@@ -119,6 +119,39 @@ def get_coach_profile(
     perfil.dias_prorroga_restantes = max(0, (perfil.fecha_fin_prorroga - now).days + 1) if perfil.en_prorroga_activa else 0
     return perfil
 
+@router.patch("/onboarding", response_model=EntrenadorOut)
+def update_coach_onboarding(
+    payload: schemas.OnboardingStatusUpdate,
+    current_user: Usuario = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Actualiza el estado del tutorial de primer uso guiado (onboarding) del entrenador.
+    """
+    if current_user.rol != "entrenador":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acceso exclusivo para entrenadores."
+        )
+
+    perfil = db.query(Entrenador).options(joinedload(Entrenador.usuario)).filter(
+        Entrenador.id_usuario == current_user.id_usuario
+    ).first()
+    if not perfil:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Perfil de entrenador no encontrado."
+        )
+
+    perfil.onboarding_completado = payload.completado
+    db.commit()
+    db.refresh(perfil)
+
+    now = datetime.utcnow()
+    perfil.en_prorroga_activa = bool(perfil.suscripcion_cancelada and perfil.fecha_fin_prorroga and perfil.fecha_fin_prorroga > now)
+    perfil.dias_prorroga_restantes = max(0, (perfil.fecha_fin_prorroga - now).days + 1) if perfil.en_prorroga_activa else 0
+    return perfil
+
 @router.put("/profile", response_model=EntrenadorOut)
 def update_coach_profile(
     profile_data: EntrenadorUpdate,
