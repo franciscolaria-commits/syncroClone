@@ -153,11 +153,24 @@ from fastapi import Request
 # Sentry Integration
 sentry_dsn = os.getenv("SENTRY_DSN", "")
 if sentry_dsn:
-    sentry_sdk.init(
-        dsn=sentry_dsn,
-        traces_sample_rate=0.2,
-        profiles_sample_rate=0.1,
-    )
+    try:
+        sentry_major = int(str(getattr(sentry_sdk, "VERSION", "2")).split(".")[0])
+    except (ValueError, IndexError):
+        sentry_major = 2
+
+    if sentry_major >= 3:
+        sentry_sdk.init(
+            dsn=sentry_dsn,
+            traces_sample_rate=0.2,
+            profile_session_sample_rate=0.1,
+            profile_lifecycle="trace",
+        )
+    else:
+        sentry_sdk.init(
+            dsn=sentry_dsn,
+            traces_sample_rate=0.2,
+            profiles_sample_rate=0.1,
+        )
 
 app = FastAPI(title="Fitness Platform API")
 
