@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useLayoutEffect } from 'react';
+import React, { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react';
 import {
   Sparkles, ChevronRight, ChevronLeft, X, CheckCircle2,
   Hand, Users, Dumbbell, ClipboardList, DollarSign, Smartphone, UserCog
@@ -30,7 +30,7 @@ const TOUR_STEPS = [
     openInvite: false,
     demoStudent: false,
     progressTab: 'training',
-    placement: 'top',
+    placement: 'right',
   },
   {
     id: 'profile-gym',
@@ -44,7 +44,7 @@ const TOUR_STEPS = [
     openInvite: false,
     demoStudent: false,
     progressTab: 'training',
-    placement: 'top',
+    placement: 'right',
     interactiveHint: 'Puedes hacer clic en Estándar o Gimnasio para ver las opciones.',
   },
   {
@@ -190,6 +190,8 @@ export default function CoachOnboardingTour({
 }) {
   const [stepIndex, setStepIndex] = useState(0);
   const [targetRect, setTargetRect] = useState(null);
+  const [cardHeight, setCardHeight] = useState(280);
+  const popoverRef = useRef(null);
   const [viewport, setViewport] = useState({
     width: typeof window !== 'undefined' ? window.innerWidth : 1200,
     height: typeof window !== 'undefined' ? window.innerHeight : 800,
@@ -218,10 +220,19 @@ export default function CoachOnboardingTour({
 
   const measureTarget = useCallback(() => {
     if (!isOpen) return;
-    setViewport({ width: window.innerWidth, height: window.innerHeight });
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    setViewport((prev) => (prev.width === vw && prev.height === vh ? prev : { width: vw, height: vh }));
+
+    if (popoverRef.current) {
+      const ch = Math.ceil(popoverRef.current.getBoundingClientRect().height);
+      if (ch > 0) {
+        setCardHeight((prev) => (Math.abs(prev - ch) > 2 ? ch : prev));
+      }
+    }
 
     if (!currentStep?.target) {
-      setTargetRect(null);
+      setTargetRect((prev) => (prev === null ? prev : null));
       return;
     }
 
@@ -238,19 +249,32 @@ export default function CoachOnboardingTour({
     }
 
     if (!el) {
-      setTargetRect(null);
+      setTargetRect((prev) => (prev === null ? prev : null));
       return;
     }
 
     const rect = el.getBoundingClientRect();
     const pad = 8;
-    setTargetRect({
+    const nextRect = {
       top: Math.max(4, rect.top - pad),
       left: Math.max(4, rect.left - pad),
-      width: Math.min(window.innerWidth - 8, rect.width + pad * 2),
+      width: Math.min(vw - 8, rect.width + pad * 2),
       height: rect.height + pad * 2,
       rawTop: rect.top,
       rawBottom: rect.bottom,
+    };
+
+    setTargetRect((prev) => {
+      if (
+        prev &&
+        Math.abs(prev.top - nextRect.top) < 1 &&
+        Math.abs(prev.left - nextRect.left) < 1 &&
+        Math.abs(prev.width - nextRect.width) < 1 &&
+        Math.abs(prev.height - nextRect.height) < 1
+      ) {
+        return prev;
+      }
+      return nextRect;
     });
   }, [isOpen, currentStep]);
 
@@ -315,49 +339,79 @@ export default function CoachOnboardingTour({
     }
   };
 
-  // Calcular estilo de la tarjeta flotante
+  // Calcular estilo de la tarjeta flotante evitando tapar el elemento resaltado
   const getPopoverStyle = () => {
     if (!targetRect) {
       return {};
     }
     if (isMobile) {
-      const targetInLowerHalf = targetRect.top > viewport.height * 0.48;
+      const targetCenterY = targetRect.top + targetRect.height / 2;
+      const targetInLowerHalf = targetCenterY > viewport.height * 0.5;
       return targetInLowerHalf
-        ? { position: 'fixed', top: '16px', left: '16px', right: '16px' }
-        : { position: 'fixed', bottom: '16px', left: '16px', right: '16px' };
+        ? { position: 'fixed', top: '16px', left: '16px', right: '16px', maxHeight: 'calc(100vh - 32px)', overflowY: 'auto' }
+        : { position: 'fixed', bottom: '16px', left: '16px', right: '16px', maxHeight: 'calc(100vh - 32px)', overflowY: 'auto' };
     }
 
-    const cardWidth = 390;
-    const cardEstHeight = 250;
+    const preferredWidth = 380;
+    const minSideWidth = 280;
     const gap = 16;
+    const margin = 16;
+    const estHeight = Math.min(cardHeight || 280, viewport.height - margin * 2);
 
-    let top = targetRect.top + targetRect.height + gap;
-    let left = targetRect.left;
+    const targetRight = targetRect.left + targetRect.width;
+    const targetBottom = targetRect.top + targetRect.height;
 
-    if (currentStep.placement === 'top' || top + cardEstHeight > viewport.height - 20) {
-      const aboveTop = targetRect.top - cardEstHeight - gap;
-      if (aboveTop >= 16) {
-        top = aboveTop;
-      } else {
-        top = Math.max(16, Math.min(viewport.height - cardEstHeight - 16, targetRect.top));
+    const spaceRight = viewport.width - targetRight - gap - margin;
+    const spaceLeft = targetRect.left - gap - margin;
+    const spaceBottom = viewport.height - targetBottom - gap - margin;
+    const spaceTop = targetRect.top - gap - margin;
+
+    const order = [];
+    if (currentStep.placement) order.push(currentStep.placement);
+    for (const dir of ['right', 'left', 'bottom', 'top']) {
+      if (!order.includes(dir)) order.push(dir);
+    }
+
+    for (const dir of order) {
+      if (dir === 'right' && spaceRight >= minSideWidth) {
+        const width = Math.min(preferredWidth, spaceRight);
+        const top = Math.max(margin, Math.min(viewport.height - estHeight - margin, targetRect.top));
+        return { position: 'fixed', top: `${top}px`, left: `${targetRight + gap}px`, width: `${width}px` };
+      }
+      if (dir === 'left' && spaceLeft >= minSideWidth) {
+        const width = Math.min(preferredWidth, spaceLeft);
+        const top = Math.max(margin, Math.min(viewport.height - estHeight - margin, targetRect.top));
+        return { position: 'fixed', top: `${top}px`, left: `${targetRect.left - gap - width}px`, width: `${width}px` };
+      }
+      if (dir === 'bottom' && spaceBottom >= estHeight) {
+        const width = Math.min(preferredWidth, viewport.width - margin * 2);
+        const left = Math.max(margin, Math.min(viewport.width - width - margin, targetRect.left));
+        return { position: 'fixed', top: `${targetBottom + gap}px`, left: `${left}px`, width: `${width}px` };
+      }
+      if (dir === 'top' && spaceTop >= estHeight) {
+        const width = Math.min(preferredWidth, viewport.width - margin * 2);
+        const left = Math.max(margin, Math.min(viewport.width - width - margin, targetRect.left));
+        return { position: 'fixed', top: `${targetRect.top - gap - estHeight}px`, left: `${left}px`, width: `${width}px` };
       }
     }
 
-    if (currentStep.placement === 'right' && targetRect.left + targetRect.width + cardWidth + gap < viewport.width) {
-      left = targetRect.left + targetRect.width + gap;
-      top = Math.max(16, Math.min(viewport.height - cardEstHeight - 16, targetRect.top));
-    } else if (currentStep.placement === 'left' && targetRect.left - cardWidth - gap > 16) {
-      left = targetRect.left - cardWidth - gap;
-      top = Math.max(16, Math.min(viewport.height - cardEstHeight - 16, targetRect.top));
-    } else {
-      left = Math.max(16, Math.min(viewport.width - cardWidth - 16, left));
+    // Fallback si la pantalla es muy chica para cualquier lado completo: usar el costado con más aire o esquina inferior derecha
+    const bestSide = Math.max(spaceRight, spaceLeft);
+    if (bestSide >= 240) {
+      const width = Math.min(preferredWidth, bestSide);
+      const top = Math.max(margin, Math.min(viewport.height - estHeight - margin, targetRect.top));
+      const left = spaceRight >= spaceLeft ? targetRight + gap : targetRect.left - gap - width;
+      return { position: 'fixed', top: `${top}px`, left: `${left}px`, width: `${width}px` };
     }
 
+    const fallbackWidth = Math.min(340, viewport.width - margin * 2);
     return {
       position: 'fixed',
-      top: `${top}px`,
-      left: `${left}px`,
-      width: `${cardWidth}px`,
+      bottom: `${margin}px`,
+      right: `${margin}px`,
+      width: `${fallbackWidth}px`,
+      maxHeight: `calc(100vh - ${margin * 2}px)`,
+      overflowY: 'auto',
     };
   };
 
@@ -423,6 +477,7 @@ export default function CoachOnboardingTour({
         }`}
       >
         <div
+          ref={popoverRef}
           style={targetRect ? getPopoverStyle() : undefined}
           className={`${
             !targetRect ? 'w-full max-w-md' : ''
