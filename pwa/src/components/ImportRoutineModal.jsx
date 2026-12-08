@@ -324,16 +324,17 @@ export default function ImportRoutineModal({ onClose, students }) {
     setIsImporting(true);
     const results = [];
     for (const wd of wizardData) {
-      if (wd.skipped || !wd.studentId) {
-        results.push({ studentName: matchResults[wd.blockIdx]?.block?.studentName || '?', skipped: true, noStudent: !wd.studentId });
+      if (wd.skipped) {
+        results.push({ studentName: matchResults[wd.blockIdx]?.block?.studentName || '?', skipped: true });
         continue;
       }
       try {
+        const hasStudent = Boolean(wd.studentId);
         const payload = {
-          id_alumno: wd.studentId,
+          id_alumno: hasStudent ? wd.studentId : null,
           nombre_rutina: wd.routineName || 'Rutina Importada',
           frecuencia_semanal: wd.frecuencia,
-          asignar_al_alumno: wd.asignar,
+          asignar_al_alumno: hasStudent ? wd.asignar : false,
           dias: wd.editableDias.map(d => ({
             nombre_dia: d.nombre_dia,
             ejercicios: d.ejercicios.map(ex => ({
@@ -344,7 +345,12 @@ export default function ImportRoutineModal({ onClose, students }) {
           })).filter(d => d.ejercicios.length > 0)
         };
         const data = await api.post('/api/v1/coaches/import_routine', payload);
-        results.push({ studentName: matchResults[wd.blockIdx]?.block?.studentName, success: true, data });
+        results.push({
+          studentName: matchResults[wd.blockIdx]?.block?.studentName,
+          success: true,
+          unassigned: !hasStudent,
+          data
+        });
       } catch (err) {
         results.push({ studentName: matchResults[wd.blockIdx]?.block?.studentName, error: err.message });
       }
@@ -746,19 +752,44 @@ export default function ImportRoutineModal({ onClose, students }) {
     const ok = multiResults.filter(r => r.success).length;
     const errored = multiResults.filter(r => r.error).length;
     const skipped = multiResults.filter(r => r.skipped).length;
+    const summaryCards = [
+      { label: 'Exitosos', value: ok, cls: 'border-emerald-800 bg-emerald-900/30' },
+      { label: 'Con error', value: errored, cls: 'border-red-800 bg-red-900/30' },
+      { label: 'Omitidos', value: skipped, cls: 'border-zinc-800 bg-zinc-900/30' },
+    ];
+
+    let titleText = 'Importación finalizada';
+    if (ok > 0 && errored === 0) {
+      titleText = `${ok} rutina${ok !== 1 ? 's' : ''} importada${ok !== 1 ? 's' : ''} con éxito`;
+    } else if (ok > 0 && errored > 0) {
+      titleText = `${ok} importada${ok !== 1 ? 's' : ''}, ${errored} con error`;
+    } else if (errored > 0) {
+      titleText = 'Importación con errores';
+    } else if (skipped > 0) {
+      titleText = 'Todos los alumnos fueron omitidos';
+    }
+
+    const headerStyle = errored === 0 && ok > 0
+      ? 'bg-emerald-500/20 text-emerald-400'
+      : errored > 0 && ok > 0
+        ? 'bg-amber-500/20 text-amber-400'
+        : errored > 0
+          ? 'bg-red-500/20 text-red-400'
+          : 'bg-zinc-800 text-zinc-400';
+
     return (
       <div className="flex flex-col gap-4">
-        <div className={`w-14 h-14 mx-auto rounded-full flex items-center justify-center ${ok > 0 ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}>
-          {ok > 0 ? <IconCheck /> : <IconX />}
+        <div className={`w-14 h-14 mx-auto rounded-full flex items-center justify-center ${headerStyle}`}>
+          {errored === 0 && ok > 0 ? <IconCheck /> : errored > 0 && ok === 0 ? <IconX /> : <IconWarn />}
         </div>
         <h3 className="text-center text-lg font-black text-white">
-          {ok > 0 ? `${ok} alumno${ok !== 1 ? 's' : ''} importado${ok !== 1 ? 's' : ''}` : 'Importación con errores'}
+          {titleText}
         </h3>
         <div className="grid grid-cols-3 gap-2 text-center">
-          {[['Exitosos', ok, 'emerald'], ['Con error', errored, 'red'], ['Omitidos', skipped, 'zinc']].map(([l, v, c]) => (
-            <div key={l} className={`p-3 rounded-xl border border-${c}-800 bg-${c}-900/30`}>
-              <p className="text-xl font-black text-white">{v}</p>
-              <p className="text-[10px] text-zinc-500 uppercase tracking-widest">{l}</p>
+          {summaryCards.map(({ label, value, cls }) => (
+            <div key={label} className={`p-3 rounded-xl border ${cls}`}>
+              <p className="text-xl font-black text-white">{value}</p>
+              <p className="text-[10px] text-zinc-500 uppercase tracking-widest">{label}</p>
             </div>
           ))}
         </div>
@@ -772,7 +803,11 @@ export default function ImportRoutineModal({ onClose, students }) {
                 <p className="text-white text-xs font-bold truncate">{r.studentName || `Alumno ${i+1}`}</p>
                 {r.error && <p className="text-red-400 text-[10px] truncate">{r.error}</p>}
                 {r.skipped && <p className="text-zinc-500 text-[10px]">Omitido</p>}
-                {r.success && <p className="text-emerald-400 text-[10px]">{r.data?.nombre_rutina}</p>}
+                {r.success && (
+                  <p className="text-emerald-400 text-[10px]">
+                    {r.data?.nombre_rutina}{r.unassigned ? ' (guardada sin alumno asignado)' : ''}
+                  </p>
+                )}
               </div>
             </div>
           ))}

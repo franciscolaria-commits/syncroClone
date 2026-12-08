@@ -950,7 +950,7 @@ export default function StudentDashboard() {
                             <option key={dia.id_dia} value={idx}>
 
 
-                              Día {dia.orden}: {dia.nombre_dia} {idx === storedDay ? '(Sugerido)' : ''}
+                              {dia.nombre_dia || `Día ${idx + 1}`}{idx === storedDay ? ' (Sugerido)' : ''}
 
 
                             </option>
@@ -1157,7 +1157,7 @@ export default function StudentDashboard() {
                   <div key={idx} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 flex flex-col gap-4">
 
 
-                    <h3 className="text-xl font-bold text-emerald-400 uppercase tracking-tight">Día {dia.orden}: {dia.nombre_dia}</h3>
+                    <h3 className="text-xl font-bold text-emerald-400 uppercase tracking-tight">{dia.nombre_dia || `Día ${idx + 1}`}</h3>
 
 
                     <div className="flex flex-col gap-3">

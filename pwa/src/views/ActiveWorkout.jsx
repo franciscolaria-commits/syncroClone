@@ -155,7 +155,7 @@ export default function ActiveWorkout({ routine, initialDayIdx, onComplete, onCa
       )}
 
       <div className="flex-1 max-w-2xl mx-auto w-full">
-        <h3 className="text-2xl font-black text-white mb-6">Día {currentDayIdx + 1}: {currentDay.nombre_dia}</h3>
+        <h3 className="text-2xl font-black text-white mb-6">{currentDay.nombre_dia || `Día ${currentDayIdx + 1}`}</h3>
         
         {currentDay.ejercicios.map((ex, exIdx) => (
           <div key={ex.id_rutina_ejercicio} className="bg-zinc-900 rounded-2xl p-6 mb-6 border border-zinc-800 shadow-xl">

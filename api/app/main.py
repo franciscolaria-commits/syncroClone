@@ -77,7 +77,51 @@ try:
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_pagos_alumnos_alumno_mes ON pagos_alumnos (id_alumno, anio_mes)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_ejercicios_entrenador ON ejercicios (id_entrenador)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_rutinas_entrenador ON rutinas (id_entrenador)"))
-        print("Manual DDL (columnas e índices) aplicadas con éxito.")
+        conn.execute(text("""
+            CREATE MATERIALIZED VIEW IF NOT EXISTS mv_rep_maxes AS
+            SELECT
+                ses.id_alumno,
+                re.id_ejercicio,
+                CASE
+                    WHEN set_r.reps_logradas BETWEEN 1 AND 5 THEN '1-5'
+                    WHEN set_r.reps_logradas BETWEEN 6 AND 10 THEN '6-10'
+                    ELSE '11+'
+                END AS rep_range,
+                MAX(set_r.peso_usado) AS max_peso
+            FROM entrenamiento_sets_reales set_r
+            JOIN entrenamiento_sesiones ses ON set_r.id_sesion = ses.id_sesion
+            JOIN rutinas_ejercicios re ON set_r.id_rutina_ejercicio = re.id_rutina_ejercicio
+            WHERE ses.estado = 'completado'
+              AND set_r.peso_usado > 0
+              AND set_r.reps_logradas > 0
+            GROUP BY
+                ses.id_alumno,
+                re.id_ejercicio,
+                CASE
+                    WHEN set_r.reps_logradas BETWEEN 1 AND 5 THEN '1-5'
+                    WHEN set_r.reps_logradas BETWEEN 6 AND 10 THEN '6-10'
+                    ELSE '11+'
+                END
+        """))
+        conn.execute(text("""
+            CREATE MATERIALIZED VIEW IF NOT EXISTS mv_student_progress_chart AS
+            SELECT
+                ses.id_alumno,
+                e.id_ejercicio,
+                e.nombre AS ejercicio_nombre,
+                DATE(ses.fecha_inicio) AS fecha,
+                MAX(set_r.peso_usado * (1.0 + (set_r.reps_logradas / 30.0))) AS max_e1rm,
+                MAX(set_r.peso_usado) AS max_peso
+            FROM entrenamiento_sets_reales set_r
+            JOIN entrenamiento_sesiones ses ON set_r.id_sesion = ses.id_sesion
+            JOIN rutinas_ejercicios re ON set_r.id_rutina_ejercicio = re.id_rutina_ejercicio
+            JOIN ejercicios e ON re.id_ejercicio = e.id_ejercicio
+            WHERE ses.estado = 'completado'
+              AND set_r.peso_usado > 0
+              AND set_r.reps_logradas > 0
+            GROUP BY ses.id_alumno, e.id_ejercicio, e.nombre, DATE(ses.fecha_inicio)
+        """))
+        print("Manual DDL (columnas, índices y vistas materializadas) aplicadas con éxito.")
 except Exception as e:
     print(f"Error aplicando manual DDL: {e}")
 

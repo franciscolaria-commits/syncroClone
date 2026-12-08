@@ -260,8 +260,14 @@ def duplicate_routine(
             db.add_all(ejercicios_a_insertar)
 
         db.commit()
-        db.refresh(new_rutina)
-        return new_rutina
+
+        duplicated = db.query(models.Rutina).options(
+            selectinload(models.Rutina.dias)
+            .selectinload(models.RutinaDia.ejercicios)
+            .selectinload(models.RutinaEjercicio.ejercicio)
+        ).filter(models.Rutina.id_rutina == new_rutina_id).first()
+
+        return duplicated or new_rutina
 
     except SQLAlchemyError as e:
         db.rollback()
@@ -352,9 +358,11 @@ def get_routines(
     if current_user.rol != "entrenador":
         raise HTTPException(status_code=403, detail="Sólo los entrenadores pueden ver sus rutinas")
 
-    # Obtener todas las rutinas activas del entrenador con sus jerarquías (Eager Loading)
+    # Obtener todas las rutinas activas del entrenador con sus jerarquías (Eager Loading incluyendo ejercicio)
     rutinas = db.query(models.Rutina).options(
-        selectinload(models.Rutina.dias).selectinload(models.RutinaDia.ejercicios)
+        selectinload(models.Rutina.dias)
+        .selectinload(models.RutinaDia.ejercicios)
+        .selectinload(models.RutinaEjercicio.ejercicio)
     ).filter(
         models.Rutina.id_entrenador == current_user.id_usuario,
         models.Rutina.is_active == True

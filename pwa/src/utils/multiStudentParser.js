@@ -172,9 +172,10 @@ export function matchScore(fileStr, student) {
 
   const fileNorm = norm(fileStr);
 
-  // Campos del alumno a comparar
-  const emailLocal = norm((student.email || '').split('@')[0]);
-  const emailFull  = norm(student.email || '');
+  // Campos del alumno a comparar (soporta tanto student.email como student.usuario.email)
+  const rawEmail   = student.email || student.usuario?.email || '';
+  const emailLocal = norm(rawEmail.split('@')[0]);
+  const emailFull  = norm(rawEmail);
   const nombre     = norm(student.nombre || student.usuario?.nombre || '');
 
   let best = 0;

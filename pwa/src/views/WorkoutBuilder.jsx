@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../services/api.js';
 import { useModal } from '../components/ModalProvider.jsx';
@@ -8,6 +8,16 @@ export default function WorkoutBuilder({ initialData, onClose, onSaveSuccess }) 
     queryKey: ['exercises'],
     queryFn: () => api.get("/api/v1/exercises"),
   });
+  const catalogNameById = useMemo(() => {
+    const map = new Map();
+    for (const item of exercisesCatalog) {
+      if (item?.id_ejercicio && item?.nombre) {
+        map.set(String(item.id_ejercicio), item.nombre);
+      }
+    }
+    return map;
+  }, [exercisesCatalog]);
+
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Todos');
   const categories = ['Todos', 'Pecho', 'Espalda', 'Piernas', 'Hombros', 'Brazos', 'Core', 'General'];
@@ -23,7 +33,7 @@ export default function WorkoutBuilder({ initialData, onClose, onSaveSuccess }) 
     exercises: d.ejercicios.map((ex, exIdx) => ({
       localId: ex.id_rutina_ejercicio || `ex-${dIdx}-${exIdx}`,
       id_ejercicio: ex.id_ejercicio,
-      nombre: ex.ejercicio?.nombre || "Ejercicio (Cargado)",
+      nombre: ex.ejercicio?.nombre || catalogNameById.get(String(ex.id_ejercicio)) || '',
       series_esperadas: ex.series_esperadas,
       reps_esperadas: ex.reps_esperadas,
       descanso_segundos: ex.descanso_segundos || 60,
@@ -34,6 +44,25 @@ export default function WorkoutBuilder({ initialData, onClose, onSaveSuccess }) 
   ];
 
   const [days, setDays] = useState(initialDays);
+
+  // Completar nombres desde el catálogo cuando termina de cargar si algún ejercicio venía sin objeto anidado
+  useEffect(() => {
+    if (catalogNameById.size === 0) return;
+    setDays(prevDays => {
+      let changed = false;
+      const nextDays = prevDays.map(day => ({
+        ...day,
+        exercises: day.exercises.map(ex => {
+          if (!ex.nombre && catalogNameById.has(String(ex.id_ejercicio))) {
+            changed = true;
+            return { ...ex, nombre: catalogNameById.get(String(ex.id_ejercicio)) };
+          }
+          return ex;
+        })
+      }));
+      return changed ? nextDays : prevDays;
+    });
+  }, [catalogNameById]);
 
   const [loading, setLoading] = useState(false);
 
@@ -256,7 +285,7 @@ export default function WorkoutBuilder({ initialData, onClose, onSaveSuccess }) 
                     <div key={ex.localId} className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 bg-zinc-900/80 border border-zinc-700/50 rounded-xl relative group">
                       <div className="flex-1">
                         <p className="font-bold text-zinc-200 text-sm flex items-center gap-2">
-                          <span className="text-blue-500 opacity-50 font-mono">{exIndex + 1}.</span> {ex.nombre}
+                          <span className="text-blue-500 opacity-50 font-mono">{exIndex + 1}.</span> {ex.nombre || catalogNameById.get(String(ex.id_ejercicio)) || (exercisesCatalog.length === 0 ? 'Cargando...' : 'Ejercicio')}
                         </p>
                       </div>
                       

@@ -1209,7 +1209,7 @@ class ImportDiaItem(BaseModel):
     ejercicios: list[ImportEjercicioItem] = []
 
 class ImportRoutineRequest(BaseModel):
-    id_alumno: str
+    id_alumno: str | None = None
     nombre_rutina: str
     frecuencia_semanal: int = 3
     asignar_al_alumno: bool = True
@@ -1228,13 +1228,20 @@ def import_routine(
     if current_user.rol != "entrenador":
         raise HTTPException(status_code=403, detail="Solo entrenadores pueden importar rutinas")
 
-    # 1. Verificar que el alumno pertenece a este entrenador
-    alumno = db.query(models.Alumno).filter(
-        models.Alumno.id_usuario == data.id_alumno,
-        models.Alumno.id_entrenador == current_user.id_usuario
-    ).first()
-    if not alumno:
-        raise HTTPException(status_code=404, detail="Alumno no encontrado o no autorizado")
+    # 1. Verificar que el alumno pertenece a este entrenador (si se especificó alumno)
+    alumno = None
+    id_alumno_clean = (data.id_alumno or "").strip()
+    if id_alumno_clean:
+        try:
+            alumno_uuid = uuid.UUID(id_alumno_clean)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="ID de alumno inválido")
+        alumno = db.query(models.Alumno).filter(
+            models.Alumno.id_usuario == alumno_uuid,
+            models.Alumno.id_entrenador == current_user.id_usuario
+        ).first()
+        if not alumno:
+            raise HTTPException(status_code=404, detail="Alumno no encontrado o no autorizado")
 
     created_exercises = []
     reused_exercises = []
@@ -1243,7 +1250,10 @@ def import_routine(
     # 2. Resolver/crear ejercicios
     for dia in data.dias:
         for ex_item in dia.ejercicios:
-            nombre_lower = ex_item.nombre_ejercicio.strip().lower()
+            nombre_clean = ex_item.nombre_ejercicio.strip()
+            if not nombre_clean:
+                continue
+            nombre_lower = nombre_clean.lower()
             if nombre_lower in exercise_id_map:
                 continue
 
@@ -1302,7 +1312,7 @@ def import_routine(
             id_dia=uuid.uuid4(),
             id_rutina=rutina.id_rutina,
             nombre_dia=nombre_dia,
-            orden=dia_idx
+            orden=dia_idx + 1
         )
         db.add(rutina_dia)
         db.flush()
@@ -1327,100 +1337,108 @@ def import_routine(
                 id_ejercicio=id_ejercicio,
                 series_esperadas=max(1, ex_item.series),
                 reps_esperadas=max(1, reps_num),
-                orden=ex_idx,
+                orden=ex_idx + 1,
                 nota_entrenador=f"RIR: {ex_item.rir}" if ex_item.rir is not None else None
             )
             db.add(rutina_ejercicio)
             db.flush()
             rutina_ejercicio_map[(dia_idx, nombre_lower)] = rutina_ejercicio.id_rutina_ejercicio
 
-    # 5. Crear historial si hay sets con datos
+    # 5. Crear historial si hay sets con datos y alumno vinculado
     sesiones_creadas = 0
     max_e1rm_by_ejercicio = {}
 
-    for dia_idx, dia in enumerate(data.dias):
-        dia_valid_sets = []
-        for ex_item in dia.ejercicios:
-            nombre_lower = ex_item.nombre_ejercicio.strip().lower()
-            id_re = rutina_ejercicio_map.get((dia_idx, nombre_lower))
-            id_ej = exercise_id_map.get(nombre_lower)
-            if not id_re or not ex_item.historial:
-                continue
+    if alumno is not None:
+        for dia_idx, dia in enumerate(data.dias):
+            dia_valid_sets = []
+            for ex_item in dia.ejercicios:
+                nombre_lower = ex_item.nombre_ejercicio.strip().lower()
+                id_re = rutina_ejercicio_map.get((dia_idx, nombre_lower))
+                id_ej = exercise_id_map.get(nombre_lower)
+                if not id_re or not ex_item.historial:
+                    continue
 
-            sets_validos = [s for s in ex_item.historial if s.reps_logradas > 0]
-            for s in sets_validos:
-                dia_valid_sets.append((id_re, id_ej, s))
-                # Calcular e1RM para historial
-                peso = max(0.0, float(s.peso_usado))
-                reps = max(1, int(s.reps_logradas))
-                e1rm = peso * (1.0 + 0.0333 * reps)
-                if id_ej:
-                    if id_ej not in max_e1rm_by_ejercicio or e1rm > max_e1rm_by_ejercicio[id_ej]:
-                        max_e1rm_by_ejercicio[id_ej] = e1rm
+                sets_validos = [s for s in ex_item.historial if s.reps_logradas > 0]
+                for s in sets_validos:
+                    dia_valid_sets.append((id_re, id_ej, s))
+                    # Calcular e1RM para historial
+                    peso = max(0.0, float(s.peso_usado))
+                    reps = max(1, int(s.reps_logradas))
+                    e1rm = peso * (1.0 + 0.0333 * reps)
+                    if id_ej:
+                        if id_ej not in max_e1rm_by_ejercicio or e1rm > max_e1rm_by_ejercicio[id_ej]:
+                            max_e1rm_by_ejercicio[id_ej] = e1rm
 
-        if dia_valid_sets:
-            sesion = models.EntrenamientoSesion(
-                id_sesion=uuid.uuid4(),
-                id_alumno=data.id_alumno,
-                id_rutina=rutina.id_rutina,
-                fecha_inicio=datetime.utcnow(),
-                fecha_fin=datetime.utcnow(),
-                estado="completado"
-            )
-            db.add(sesion)
-            db.flush()
-            sesiones_creadas += 1
-
-            for id_re, _, set_item in dia_valid_sets:
-                set_real = models.EntrenamientoSetReal(
-                    id_set=uuid.uuid4(),
-                    id_sesion=sesion.id_sesion,
-                    id_rutina_ejercicio=id_re,
-                    peso_usado=max(0.0, float(set_item.peso_usado)),
-                    reps_logradas=max(0, int(set_item.reps_logradas)),
-                    rpe=None
+            if dia_valid_sets:
+                sesion = models.EntrenamientoSesion(
+                    id_sesion=uuid.uuid4(),
+                    id_alumno=alumno.id_usuario,
+                    id_rutina=rutina.id_rutina,
+                    fecha_inicio=datetime.utcnow(),
+                    fecha_fin=datetime.utcnow(),
+                    estado="completado"
                 )
-                db.add(set_real)
+                db.add(sesion)
+                db.flush()
+                sesiones_creadas += 1
 
-    # Actualizar o insertar HistorialEjercicioAlumno para que alimente Ligas y Records
-    for id_ej, e1rm_val in max_e1rm_by_ejercicio.items():
-        hist = db.query(models.HistorialEjercicioAlumno).filter(
-            models.HistorialEjercicioAlumno.id_alumno == data.id_alumno,
-            models.HistorialEjercicioAlumno.id_ejercicio == id_ej
-        ).first()
-        if not hist:
-            hist = models.HistorialEjercicioAlumno(
-                id_alumno=data.id_alumno,
-                id_ejercicio=id_ej,
-                last_e1rm=e1rm_val
-            )
-            db.add(hist)
-        elif e1rm_val > (hist.last_e1rm or 0.0):
-            hist.last_e1rm = e1rm_val
+                for id_re, _, set_item in dia_valid_sets:
+                    set_real = models.EntrenamientoSetReal(
+                        id_set=uuid.uuid4(),
+                        id_sesion=sesion.id_sesion,
+                        id_rutina_ejercicio=id_re,
+                        peso_usado=max(0.0, float(set_item.peso_usado)),
+                        reps_logradas=max(0, int(set_item.reps_logradas)),
+                        rpe=None
+                    )
+                    db.add(set_real)
+
+        # Actualizar o insertar HistorialEjercicioAlumno para que alimente Ligas y Records
+        for id_ej, e1rm_val in max_e1rm_by_ejercicio.items():
+            hist = db.query(models.HistorialEjercicioAlumno).filter(
+                models.HistorialEjercicioAlumno.id_alumno == alumno.id_usuario,
+                models.HistorialEjercicioAlumno.id_ejercicio == id_ej
+            ).first()
+            if not hist:
+                hist = models.HistorialEjercicioAlumno(
+                    id_alumno=alumno.id_usuario,
+                    id_ejercicio=id_ej,
+                    last_e1rm=e1rm_val
+                )
+                db.add(hist)
+            elif e1rm_val > (hist.last_e1rm or 0.0):
+                hist.last_e1rm = e1rm_val
 
     # 6. Asignar rutina al alumno si se indicó
-    if data.asignar_al_alumno:
+    asignada = False
+    if data.asignar_al_alumno and alumno is not None:
         alumno.id_rutina_activa = rutina.id_rutina
+        asignada = True
+
+    # Capturar campos escalares antes del commit para evitar lazy-load sobre sesión expirada
+    id_rutina_str = str(rutina.id_rutina)
+    nombre_rutina_str = rutina.nombre_rutina
 
     db.commit()
 
-    # Refrescar vistas materializadas para que el progreso aparezca inmediatamente
-    try:
-        db.execute(text("REFRESH MATERIALIZED VIEW mv_rep_maxes"))
-        db.execute(text("REFRESH MATERIALIZED VIEW mv_student_progress_chart"))
-        db.commit()
-    except Exception as mv_err:
-        print("Aviso: no se pudo refrescar la vista materializada tras importar rutina:", mv_err)
+    # Refrescar vistas materializadas de forma independiente con rollback seguro si alguna falla
+    for mv_name in ("mv_rep_maxes", "mv_student_progress_chart"):
+        try:
+            db.execute(text(f"REFRESH MATERIALIZED VIEW {mv_name}"))
+            db.commit()
+        except Exception as mv_err:
+            db.rollback()
+            print(f"Aviso: no se pudo refrescar la vista materializada {mv_name} tras importar rutina:", mv_err)
 
     return {
         "success": True,
-        "id_rutina": str(rutina.id_rutina),
-        "nombre_rutina": rutina.nombre_rutina,
+        "id_rutina": id_rutina_str,
+        "nombre_rutina": nombre_rutina_str,
         "ejercicios_creados": created_exercises,
         "ejercicios_reutilizados": reused_exercises,
         "dias_creados": len(data.dias),
         "sesiones_historial_creadas": sesiones_creadas,
-        "asignada_al_alumno": data.asignar_al_alumno
+        "asignada_al_alumno": asignada
     }
 
 

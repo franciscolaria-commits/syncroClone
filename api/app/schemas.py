@@ -295,7 +295,15 @@ class RutinaOut(BaseModel):
     class Config:
         from_attributes = True
 
-# Schemas livianos para el listing del coach (sin el objeto ejercicio completo)
+# Schemas livianos para el listing del coach (incluyendo resumen del ejercicio para edición directa)
+class EjercicioResumenOut(BaseModel):
+    id_ejercicio: UUID
+    nombre: str
+    categoria: Optional[str] = "General"
+
+    class Config:
+        from_attributes = True
+
 class RutinaEjercicioListOut(BaseModel):
     id_rutina_ejercicio: UUID
     id_ejercicio: UUID
@@ -304,6 +312,7 @@ class RutinaEjercicioListOut(BaseModel):
     descanso_segundos: Optional[int] = None
     orden: int
     nota_entrenador: Optional[str] = None
+    ejercicio: Optional[EjercicioResumenOut] = None
 
     class Config:
         from_attributes = True
