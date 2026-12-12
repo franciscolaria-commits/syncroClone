@@ -61,6 +61,8 @@ try:
         conn.execute(text("ALTER TABLE entrenadores ADD COLUMN IF NOT EXISTS fecha_fin_prorroga TIMESTAMP"))
         conn.execute(text("ALTER TABLE entrenadores ADD COLUMN IF NOT EXISTS config_entrenamiento JSON DEFAULT '{}'::json"))
         conn.execute(text("ALTER TABLE entrenadores ADD COLUMN IF NOT EXISTS config_visibilidad_alumno JSON DEFAULT '{}'::json"))
+        conn.execute(text("ALTER TABLE entrenadores ADD COLUMN IF NOT EXISTS config_anamnesis JSON DEFAULT '{}'::json"))
+        conn.execute(text("ALTER TABLE entrenadores ADD COLUMN IF NOT EXISTS config_checkin_pre JSON DEFAULT '{}'::json"))
 
         # Fase 1: Aproximaciones, RIR/RPE y Feedback
         conn.execute(text("ALTER TABLE rutinas_ejercicios ADD COLUMN IF NOT EXISTS series_aproximacion INTEGER NOT NULL DEFAULT 0"))
@@ -178,6 +180,7 @@ from app.routers.cron import router as cron_router
 from app.routers.evaluations import router as evaluations_router
 from app.routers.qr import router as qr_router
 from app.routers.gym_config import router as gym_config_router
+from app.routers.assessments import router as assessments_router
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
@@ -258,6 +261,8 @@ async def parental_consent_guardian_middleware(request: Request, call_next):
         "/api/v1/students/me/asistencias",
         "/api/v1/students/me/progress_chart",
         "/api/v1/students/me/attendance",
+        "/api/v1/students/me/anamnesis",
+        "/api/v1/students/me/pre-checkin",
     )
     if any(path.startswith(prefix) for prefix in guarded_prefixes):
         auth_header = request.headers.get("authorization")
@@ -331,6 +336,7 @@ app.include_router(cron_router)
 app.include_router(evaluations_router)
 app.include_router(qr_router)
 app.include_router(gym_config_router)
+app.include_router(assessments_router)
 
 
 

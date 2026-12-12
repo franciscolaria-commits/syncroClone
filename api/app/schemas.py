@@ -733,3 +733,46 @@ class CoachBootstrapOut(BaseModel):
     students: List[AlumnoListOut]
     pending_audits_count: int = 0
 
+
+# ==========================================
+# ESQUEMAS DE ANAMNESIS Y CHECK-IN PRE-ENTRENO
+# ==========================================
+
+class AnamnesisCreateUpdate(BaseModel):
+    objetivo_principal: Optional[str] = None
+    experiencia_previa: Optional[str] = None
+    dias_disponibles: Optional[int] = None
+    lesiones_o_molestias: Optional[str] = None
+    habitos_sueno_estres: Optional[str] = None
+    comentario_libre: Optional[str] = None
+    respuestas_personalizadas: Optional[dict] = None
+
+class AnamnesisOut(AnamnesisCreateUpdate):
+    id_anamnesis: UUID
+    id_alumno: UUID
+    fecha_creacion: datetime
+    fecha_actualizacion: datetime
+
+    class Config:
+        from_attributes = True
+
+class CheckinPreEntrenoCreate(BaseModel):
+    energia: Optional[int] = Field(None, ge=1, le=5)
+    sueno: Optional[int] = Field(None, ge=1, le=5)
+    estres: Optional[int] = Field(None, ge=1, le=5)
+    dolor_muscular: Optional[int] = Field(None, ge=1, le=5)
+    tiene_molestia: bool = False
+    zonas_molestia: Optional[List[str]] = []
+    comentario_libre: Optional[str] = None
+    respuestas_extra: Optional[dict] = None
+
+class CheckinPreEntrenoOut(CheckinPreEntrenoCreate):
+    id_checkin: UUID
+    id_alumno: UUID
+    id_sesion: Optional[UUID] = None
+    fecha: datetime
+    readiness_score: Optional[float] = None
+
+    class Config:
+        from_attributes = True
+

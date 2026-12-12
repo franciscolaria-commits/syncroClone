@@ -14,6 +14,7 @@ const FinancesPanel = React.lazy(() => import('../components/FinancesPanel.jsx')
 const TutorialPanel = React.lazy(() => import('../components/TutorialPanel.jsx'));
 const ImportRoutineModal = React.lazy(() => import('../components/ImportRoutineModal.jsx'));
 const GymConfigPanel = React.lazy(() => import('../components/GymConfigPanel.jsx'));
+const AssessmentConfigPanel = React.lazy(() => import('../components/AssessmentConfigPanel.jsx'));
 
 const ModuleLoader = () => (
   <div className="p-8 text-center text-xs text-zinc-400 font-semibold uppercase tracking-widest animate-pulse">
@@ -1379,6 +1380,13 @@ export default function CoachDashboard() {
             <div data-tour="profile-gym-mode">
               <React.Suspense fallback={<ModuleLoader />}>
                 <GymConfigPanel />
+              </React.Suspense>
+            </div>
+
+            <div className="border-t border-zinc-800 my-4" />
+            <div>
+              <React.Suspense fallback={<ModuleLoader />}>
+                <AssessmentConfigPanel />
               </React.Suspense>
             </div>
 

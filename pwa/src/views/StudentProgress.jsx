@@ -71,6 +71,12 @@ export default function StudentProgress({ studentId, forcedTab }) {
     queryFn: () => isDemo ? DEMO_HISTORY : api.get(studentId ? `/api/v1/coaches/students/${studentId}/history` : '/api/v1/students/me/history')
   });
 
+  const { data: studentAnamnesis } = useQuery({
+    queryKey: ['coachStudentAnamnesis', studentId],
+    queryFn: () => api.get(`/api/v1/coaches/students/${studentId}/anamnesis`).catch(() => null),
+    enabled: !!studentId && !isDemo,
+  });
+
   const availableExercises = chartData ? [...new Set(chartData.map(d => d.ejercicio_nombre))] : [];
   
   React.useEffect(() => {
@@ -124,9 +130,68 @@ export default function StudentProgress({ studentId, forcedTab }) {
         >
           Evaluaciones Físicas
         </button>
+        {studentId && !isDemo && (
+          <button 
+            onClick={() => setProgressTab('anamnesis')}
+            className={`text-xs font-bold uppercase tracking-widest px-4 py-2 rounded transition-colors ${progressTab === 'anamnesis' ? 'bg-zinc-800 text-blue-400' : 'text-zinc-500 hover:text-zinc-300'}`}
+          >
+            Ficha Inicial (Anamnesis)
+          </button>
+        )}
       </div>
       
-      {progressTab === 'evaluations' ? (
+      {progressTab === 'anamnesis' && studentId ? (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+          <h3 className="text-xl font-black text-white uppercase tracking-tight mb-4">Ficha Inicial del Alumno (Anamnesis)</h3>
+          {!studentAnamnesis ? (
+            <p className="text-sm text-zinc-400">El alumno aún no ha completado su ficha inicial.</p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {studentAnamnesis.lesiones_o_molestias && (
+                <div className="md:col-span-2 bg-amber-500/10 border border-amber-500/40 rounded-xl p-4">
+                  <span className="text-[10px] font-black uppercase text-amber-400 block mb-1">⚠ Lesiones / Molestias declaradas</span>
+                  <p className="text-sm text-amber-100 font-semibold">{studentAnamnesis.lesiones_o_molestias}</p>
+                </div>
+              )}
+              <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-4">
+                <span className="text-[10px] font-bold uppercase text-zinc-500 block mb-1">Objetivo Principal</span>
+                <p className="text-sm text-white">{studentAnamnesis.objetivo_principal || '-'}</p>
+              </div>
+              <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-4">
+                <span className="text-[10px] font-bold uppercase text-zinc-500 block mb-1">Experiencia Previa</span>
+                <p className="text-sm text-white">{studentAnamnesis.experiencia_previa || '-'}</p>
+              </div>
+              <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-4">
+                <span className="text-[10px] font-bold uppercase text-zinc-500 block mb-1">Días Disponibles</span>
+                <p className="text-sm text-white">{studentAnamnesis.dias_disponibles ? `${studentAnamnesis.dias_disponibles} días/semana` : '-'}</p>
+              </div>
+              <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-4">
+                <span className="text-[10px] font-bold uppercase text-zinc-500 block mb-1">Hábitos de Sueño y Estrés</span>
+                <p className="text-sm text-white">{studentAnamnesis.habitos_sueno_estres || '-'}</p>
+              </div>
+              {studentAnamnesis.comentario_libre && (
+                <div className="md:col-span-2 bg-indigo-500/10 border border-indigo-500/30 rounded-xl p-4">
+                  <span className="text-[10px] font-bold uppercase text-indigo-400 block mb-1">Expresión Libre del Alumno</span>
+                  <p className="text-sm text-indigo-100 italic">"{studentAnamnesis.comentario_libre}"</p>
+                </div>
+              )}
+              {studentAnamnesis.respuestas_personalizadas && Object.keys(studentAnamnesis.respuestas_personalizadas).length > 0 && (
+                <div className="md:col-span-2 bg-zinc-950 border border-zinc-800 rounded-xl p-4">
+                  <span className="text-[10px] font-bold uppercase text-zinc-500 block mb-2">Respuestas Personalizadas</span>
+                  <div className="space-y-1.5 text-sm text-zinc-200">
+                    {Object.entries(studentAnamnesis.respuestas_personalizadas).map(([k, v]) => (
+                      <div key={k} className="flex justify-between border-b border-zinc-800/60 pb-1">
+                        <span className="text-zinc-400 text-xs">{k}</span>
+                        <span className="font-semibold">{String(v)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      ) : progressTab === 'evaluations' ? (
         <StudentEvaluations providedStudentId={studentId} />
       ) : (
       <div data-tour="student-progress-training" className="grid grid-cols-1 lg:grid-cols-12 gap-4 auto-rows-min">

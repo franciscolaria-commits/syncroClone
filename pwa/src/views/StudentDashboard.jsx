@@ -27,6 +27,8 @@ import { Info } from 'lucide-react';
 
 import MembershipModal from '../components/MembershipModal.jsx';
 import PWAInstallBanner from '../components/PWAInstallBanner.jsx';
+import AnamnesisModal from '../components/AnamnesisModal.jsx';
+import PreWorkoutCheckinModal from '../components/PreWorkoutCheckinModal.jsx';
 
 
 
@@ -69,6 +71,27 @@ export default function StudentDashboard() {
 
 
   const [showAttendancesModal, setShowAttendancesModal] = useState(false);
+  const [showAnamnesisModal, setShowAnamnesisModal] = useState(false);
+  const [showPreCheckinModal, setShowPreCheckinModal] = useState(false);
+  const [autoAnamnesisOpened, setAutoAnamnesisOpened] = useState(false);
+
+  const { data: assessmentCfg } = useQuery({
+    queryKey: ['studentAssessmentConfig'],
+    queryFn: () => navigator.onLine ? api.get('/api/v1/students/me/assessment-config').catch(() => null) : null,
+    staleTime: 60000,
+  });
+
+  React.useEffect(() => {
+    if (
+      !autoAnamnesisOpened &&
+      assessmentCfg?.config_anamnesis?.activo &&
+      assessmentCfg?.config_anamnesis?.obligatorio &&
+      !assessmentCfg?.anamnesis_completada
+    ) {
+      setShowAnamnesisModal(true);
+      setAutoAnamnesisOpened(true);
+    }
+  }, [assessmentCfg, autoAnamnesisOpened]);
 
 
   
@@ -965,10 +988,32 @@ export default function StudentDashboard() {
                       </div>
 
 
+                      {assessmentCfg?.config_anamnesis?.activo && (
+                        <div className="mb-3 flex items-center justify-between gap-2 bg-blue-500/10 border border-blue-500/30 rounded-xl px-4 py-2.5">
+                          <span className="text-xs text-blue-200 font-semibold">
+                            {assessmentCfg.anamnesis_completada
+                              ? 'Tu Ficha Inicial (Anamnesis) está completa.'
+                              : 'Completá tu Ficha Inicial para que tu coach personalice mejor tu plan.'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setShowAnamnesisModal(true)}
+                            className="shrink-0 px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold"
+                          >
+                            {assessmentCfg.anamnesis_completada ? 'Editar' : 'Completar'}
+                          </button>
+                        </div>
+                      )}
                       <button 
 
 
-                        onClick={() => setIsWorkingOut(true)}
+                        onClick={() => {
+                          if (navigator.onLine && assessmentCfg?.config_checkin_pre?.activo) {
+                            setShowPreCheckinModal(true);
+                          } else {
+                            setIsWorkingOut(true);
+                          }
+                        }}
 
 
                         className="w-full bg-emerald-500 text-zinc-950 font-black text-xl md:text-3xl uppercase tracking-tighter py-6 md:py-8 hover:bg-emerald-400 transition-all border-4 border-emerald-500 hover:border-white flex justify-between items-center px-6 md:px-10 mt-2 rounded-xl"
@@ -1472,6 +1517,24 @@ export default function StudentDashboard() {
 
 
 
+
+      {showAnamnesisModal && (
+        <AnamnesisModal
+          config={assessmentCfg?.config_anamnesis}
+          onClose={() => setShowAnamnesisModal(false)}
+        />
+      )}
+
+      {showPreCheckinModal && (
+        <PreWorkoutCheckinModal
+          config={assessmentCfg?.config_checkin_pre}
+          onCancel={() => setShowPreCheckinModal(false)}
+          onProceed={() => {
+            setShowPreCheckinModal(false);
+            setIsWorkingOut(true);
+          }}
+        />
+      )}
 
       {isWorkingOut && routine && (
 
