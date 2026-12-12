@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, logout } from '../services/api.js';
 import { useModal } from '../components/ModalProvider.jsx';
 import { markDashboardMounted, markBootstrapStart, markBootstrapDone, logBgPrefetch } from '../utils/perfTracker.js';
-import { Menu, X, Copy, Download, ChevronDown, ChevronUp, AlertTriangle, ShieldAlert, Loader2, FileText, ExternalLink, Shield } from "lucide-react";
+import { Menu, X, Copy, Download, ChevronDown, ChevronUp, AlertTriangle, ShieldAlert, Loader2, FileText, ExternalLink, Shield, User, DollarSign, Dumbbell, Sliders } from "lucide-react";
 import CoachOnboardingTour from '../components/CoachOnboardingTour.jsx';
 import DiscomfortAlertBanner from '../components/DiscomfortAlertBanner.jsx';
 import { DEMO_STUDENT_ID, DEMO_STUDENT_CARD, DEMO_ROUTINE_CARD } from '../utils/onboardingDemoData.js';
@@ -107,6 +107,7 @@ export default function CoachDashboard() {
   const [editingRoutine, setEditingRoutine] = useState(null);
   const [highlightExerciseId, setHighlightExerciseId] = useState(null);
   const [resolvingAlertSessionId, setResolvingAlertSessionId] = useState(null);
+  const [profileSection, setProfileSection] = useState('personal');
   
   
   const [loadingAction, setLoadingAction] = useState(null);
@@ -1216,43 +1217,31 @@ export default function CoachDashboard() {
         )}
 
         {activePanel === 'profile' && (
-          <section className="glass-card rounded-2xl p-6 shadow-lg max-w-xl mx-auto w-full flex flex-col gap-6">
-            <h2 className="text-lg font-bold text-zinc-100">Mi Perfil Profesional</h2>
-            
-            <div className="flex flex-col sm:flex-row items-center gap-6 p-4 rounded-xl bg-zinc-900/40 border border-zinc-800">
-               <div className="relative h-24 w-24 rounded-full border-2 border-blue-500 bg-zinc-950 overflow-hidden flex items-center justify-center shadow-lg shrink-0">
-                 {profile.url_foto_perfil ? <img src={profile.url_foto_perfil} className="h-full w-full object-cover" /> : <span className="text-xs text-zinc-500 text-center">Sin Foto</span>}
-               </div>
-               <div className="flex flex-col gap-2 w-full">
-                 <p className="text-xs text-zinc-400 font-semibold">Foto en Cloudflare R2</p>
-                 <label className="cursor-pointer py-2 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-center border border-zinc-700/60 block transition-colors">
-                   Subir Nueva Foto
-                   <input 
-                     type="file" 
-                     accept="image/*" 
-                     className="hidden" 
-                     onChange={async (e) => {
-                       const file = e.target.files[0];
-                       if (!file) return;
-                       if (file.size > 5 * 1024 * 1024) {
-                         await modal.alert("El archivo es demasiado grande. Máximo 5MB.");
-                         return;
-                       }
-                       const formData = new FormData();
-                       formData.append('file', file);
-                       try {
-                         await api.post('/api/v1/coaches/profile/image', formData, {
-                           headers: { 'Content-Type': 'multipart/form-data' }
-                         });
-                         await modal.alert("Foto subida exitosamente.");
-                         queryClient.invalidateQueries({ queryKey: ['coachProfile'] });
-                       } catch (error) {
-                         await modal.alert("Error al subir foto: " + error.message);
-                       }
-                     }} 
-                   />
-                 </label>
-               </div>
+          <section className="glass-card rounded-2xl p-5 sm:p-6 shadow-lg max-w-2xl mx-auto w-full flex flex-col gap-4">
+            {/* Header compacto + Menú Desplegable de Acceso Rápido */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800 pb-4">
+              <div className="flex items-center gap-3">
+                <div className="h-12 w-12 rounded-full border-2 border-blue-500 bg-zinc-950 overflow-hidden flex items-center justify-center shrink-0">
+                  {profile.url_foto_perfil ? <img src={profile.url_foto_perfil} className="h-full w-full object-cover" /> : <User className="w-5 h-5 text-zinc-500" />}
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-zinc-100 leading-tight">{profile.nombre || 'Mi Perfil Profesional'}</h2>
+                  <p className="text-xs text-zinc-400">{profile.especialidad || email}</p>
+                </div>
+              </div>
+              <div className="w-full sm:w-56">
+                <select
+                  value={profileSection || ''}
+                  onChange={(e) => setProfileSection(e.target.value)}
+                  className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs font-bold text-zinc-200 outline-none focus:border-blue-500 cursor-pointer"
+                >
+                  <option value="personal">👤 Datos Personales y Foto</option>
+                  <option value="finance">💰 Cobros y Reglas de Alumnos</option>
+                  <option value="gym">🏋️ Modo Gimnasio</option>
+                  <option value="assessments">📋 Valoraciones, RIR/RPE y Visibilidad</option>
+                  <option value="account">⚖️ Términos, Privacidad y Cuenta</option>
+                </select>
+              </div>
             </div>
 
             <form 
@@ -1284,183 +1273,287 @@ export default function CoachDashboard() {
                   await modal.alert("Error al actualizar perfil: " + error.message);
                 }
               }}
-              className="flex flex-col gap-4"
+              className="flex flex-col gap-3"
             >
-              <div className="flex flex-col gap-1">
-                <label className="text-xs text-zinc-400 font-semibold">Nombre Completo</label>
-                <input name="nombre" defaultValue={profile.nombre || ""} placeholder="Ej. Juan Pérez" className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white" />
-              </div>
-              <div className="flex flex-col sm:flex-row gap-4">
-                <div className="flex flex-col gap-1 w-full">
-                  <label className="text-xs text-zinc-400 font-semibold">Años de Experiencia</label>
-                  <input name="anios" type="number" min="0" defaultValue={profile.anios_experiencia || ""} placeholder="Ej. 5" className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white" />
-                </div>
-                <div className="flex flex-col gap-1 w-full">
-                  <label className="text-xs text-zinc-400 font-semibold">Especialidad</label>
-                  <input name="especialidad" defaultValue={profile.especialidad || ""} placeholder="Ej. Hipertrofia y Fuerza" className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white" />
-                </div>
-              </div>
-              
-              <div data-tour="profile-finance-config" className="flex flex-col gap-4">
-              <div className="p-4 border border-zinc-800 bg-zinc-900/50 rounded-xl flex flex-col gap-4">
-                 <h3 className="text-sm font-bold text-emerald-400">Configuración Financiera (Alumnos)</h3>
-                 <p className="text-xs text-zinc-500">Define cómo cobras a tus alumnos para que el panel financiero calcule tus ingresos esperados.</p>
-                 <div className="flex flex-col sm:flex-row gap-4">
-                   <div className="flex flex-col gap-1 w-full">
-                     <label className="text-xs text-zinc-400 font-semibold">Modelo de Cobro</label>
-                     <select name="tipo_cobro" defaultValue={profile.tipo_cobro_alumnos || "por_alumno"} className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white outline-none">
-                       <option value="por_alumno">Mensualidad por Alumno</option>
-                       <option value="fijo">Ingreso Fijo Global</option>
-                     </select>
-                   </div>
-                   <div className="flex flex-col gap-1 w-full">
-                     <label className="text-xs text-zinc-400 font-semibold">Tarifa ($)</label>
-                     <input name="precio_cobro" type="number" step="0.01" min="0" defaultValue={profile.precio_cobro_alumnos || ""} placeholder="Ej. 1500" className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white" />
-                   </div>
-                 </div>
-              </div>
-
-              {/* Gym mode overlay - dims when in gym mode */}
-              <div className={`p-4 border border-zinc-800 bg-zinc-900/50 rounded-xl flex flex-col gap-4 relative transition-opacity ${gymConfig?.tipo_cuenta === "gimnasio" ? "opacity-40 pointer-events-none" : ""}`}>
-                 {gymConfig?.tipo_cuenta === "gimnasio" && <div className="absolute inset-0 flex items-center justify-center z-10 rounded-xl bg-zinc-950/30"><span className="bg-zinc-900/95 text-zinc-400 text-xs font-bold px-3 py-1.5 rounded-full border border-zinc-700 uppercase tracking-widest">Desactivado en Modo Gimnasio</span></div>}
-                 <h3 className="text-sm font-bold text-blue-400">Reglas Automáticas de Alumnos</h3>
-                 <p className="text-xs text-zinc-500">Configura qué pasa cuando un alumno nuevo ingresa y cómo se calculan sus vencimientos.</p>
-                 <div className="flex flex-col sm:flex-row gap-4">
-                   <div className="flex flex-col gap-1 w-full">
-                     <label className="text-xs text-zinc-400 font-semibold">Estado inicial por defecto</label>
-                     <select 
-                       name="config_estado_alumno_default" 
-                       defaultValue={profile.config_estado_alumno_default || "activo"} 
-                       className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white outline-none"
-                     >
-                       <option value="activo">Activo (Puede usar la app al instante)</option>
-                       <option value="suspendido">Suspendido (Debes activarlo manualmente)</option>
-                     </select>
-                   </div>
-                 </div>
-                 <div className="flex flex-col sm:flex-row gap-4 mt-2">
-                   <div className="flex flex-col gap-1 w-full">
-                     <label className="text-xs text-zinc-400 font-semibold">Cálculo de Vencimiento de Pago</label>
-                     <select 
-                       name="config_vencimiento_tipo" 
-                       defaultValue={profile.config_vencimiento_tipo || "individual"} 
-                       className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white outline-none"
-                     >
-                       <option value="individual">Individual (30 días desde que paga o se registra)</option>
-                       <option value="fijo">Fijo para todos (Un día específico del mes)</option>
-                       <option value="fijo_por_alumno">
-                         Día distinto por alumno
-                       </option>
-                     </select>
-                   </div>
-                   <div className="flex flex-col gap-1 w-full">
-                     <label className="text-xs text-zinc-400 font-semibold">Día de vencimiento (si es fijo)</label>
-                     <input 
-                       name="config_vencimiento_dia" 
-                       type="number" 
-                       min="1" max="31" 
-                       defaultValue={profile.config_vencimiento_dia || ""} 
-                       placeholder="Ej. 10" 
-                       className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white" 
-                     />
-                    </div>
-                  </div>
-               </div>
-              </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-xs text-zinc-400 font-semibold">Biografía / Descripción</label>
-                <textarea name="biografia" defaultValue={profile.biografia || ""} placeholder="Cuéntale a tus alumnos sobre ti..." className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white h-24 resize-none" />
-              </div>
-              <button type="submit" className="w-full py-3 mt-2 rounded-lg bg-blue-600 hover:bg-blue-500 font-bold text-xs uppercase tracking-widest text-white transition-all shadow-lg shadow-blue-500/20">
-                Guardar Cambios Personales
-              </button>
-            </form>
-
-            <div className="border-t border-zinc-800 my-4" />
-            <div data-tour="profile-gym-mode">
-              <React.Suspense fallback={<ModuleLoader />}>
-                <GymConfigPanel />
-              </React.Suspense>
-            </div>
-
-            <div className="border-t border-zinc-800 my-4" />
-            <div>
-              <React.Suspense fallback={<ModuleLoader />}>
-                <AssessmentConfigPanel />
-              </React.Suspense>
-            </div>
-
-            {/* ZONA PELIGROSA: CANCELACIÓN DE SUSCRIPCIÓN */}
-            <div className="border-t border-zinc-800/80 my-2" />
-            <div className="rounded-xl p-4 bg-red-950/20 border border-red-900/30 flex flex-col gap-3">
-              <div className="flex items-start gap-3">
-                <div className="p-2 bg-red-900/30 rounded-lg shrink-0 mt-0.5">
-                  <ShieldAlert className="w-4 h-4 text-red-400" />
-                </div>
-                <div className="flex-1">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-red-400/90">
-                    Zona Peligrosa
-                  </h3>
-                  <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
-                    Si decides cancelar tu suscripción a Syncro, tu acceso y el de todos tus alumnos quedarán pausados inmediatamente. Tus datos y rutinas se conservarán intactos y podrás reactivar tu cuenta en cualquier momento.
-                  </p>
-                </div>
-              </div>
-
-              <div className="pt-2 flex justify-end">
+              {/* ACORDEÓN 1: DATOS PERSONALES Y FOTO */}
+              <div className="border border-zinc-800 rounded-xl bg-zinc-900/40 overflow-hidden">
                 <button
                   type="button"
-                  onClick={() => {
-                    setCancelConfirmText("");
-                    setIsCancelModalOpen(true);
-                  }}
-                  className="px-3 py-2 text-xs font-semibold text-red-400 hover:text-red-300 bg-red-950/40 hover:bg-red-900/30 border border-red-900/50 rounded-lg transition-colors cursor-pointer"
+                  onClick={() => setProfileSection(profileSection === 'personal' ? null : 'personal')}
+                  className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-zinc-800/40 transition-colors"
                 >
-                  Cancelar Suscripción
+                  <span className="flex items-center gap-2.5 text-sm font-bold text-zinc-100">
+                    <User className="w-4 h-4 text-blue-400" /> Datos Personales y Foto
+                  </span>
+                  {profileSection === 'personal' ? <ChevronUp className="w-4 h-4 text-zinc-400" /> : <ChevronDown className="w-4 h-4 text-zinc-400" />}
                 </button>
+                <div className={profileSection === 'personal' ? 'p-4 pt-1 border-t border-zinc-800/70 flex flex-col gap-4' : 'hidden'}>
+                  <div className="flex flex-col sm:flex-row items-center gap-4 p-3 rounded-xl bg-zinc-950/60 border border-zinc-800">
+                    <div className="relative h-20 w-20 rounded-full border-2 border-blue-500 bg-zinc-950 overflow-hidden flex items-center justify-center shadow-lg shrink-0">
+                      {profile.url_foto_perfil ? <img src={profile.url_foto_perfil} className="h-full w-full object-cover" /> : <span className="text-xs text-zinc-500 text-center">Sin Foto</span>}
+                    </div>
+                    <div className="flex flex-col gap-1.5 w-full">
+                      <p className="text-xs text-zinc-400 font-semibold">Foto de Perfil (Cloudflare R2)</p>
+                      <label className="cursor-pointer py-2 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-center border border-zinc-700/60 block transition-colors">
+                        Subir Nueva Foto
+                        <input 
+                          type="file" 
+                          accept="image/*" 
+                          className="hidden" 
+                          onChange={async (e) => {
+                            const file = e.target.files[0];
+                            if (!file) return;
+                            if (file.size > 5 * 1024 * 1024) {
+                              await modal.alert("El archivo es demasiado grande. Máximo 5MB.");
+                              return;
+                            }
+                            const formData = new FormData();
+                            formData.append('file', file);
+                            try {
+                              await api.post('/api/v1/coaches/profile/image', formData, {
+                                headers: { 'Content-Type': 'multipart/form-data' }
+                              });
+                              await modal.alert("Foto subida exitosamente.");
+                              queryClient.invalidateQueries({ queryKey: ['coachProfile'] });
+                            } catch (error) {
+                              await modal.alert("Error al subir foto: " + error.message);
+                            }
+                          }} 
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs text-zinc-400 font-semibold">Nombre Completo</label>
+                    <input name="nombre" defaultValue={profile.nombre || ""} placeholder="Ej. Juan Pérez" className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white" />
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-4">
+                    <div className="flex flex-col gap-1 w-full">
+                      <label className="text-xs text-zinc-400 font-semibold">Años de Experiencia</label>
+                      <input name="anios" type="number" min="0" defaultValue={profile.anios_experiencia || ""} placeholder="Ej. 5" className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white" />
+                    </div>
+                    <div className="flex flex-col gap-1 w-full">
+                      <label className="text-xs text-zinc-400 font-semibold">Especialidad</label>
+                      <input name="especialidad" defaultValue={profile.especialidad || ""} placeholder="Ej. Hipertrofia y Fuerza" className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white" />
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs text-zinc-400 font-semibold">Biografía / Descripción</label>
+                    <textarea name="biografia" defaultValue={profile.biografia || ""} placeholder="Cuéntale a tus alumnos sobre ti..." className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white h-24 resize-none" />
+                  </div>
+                  <button type="submit" className="w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 font-bold text-xs uppercase tracking-widest text-white transition-all shadow-lg shadow-blue-500/20">
+                    Guardar Cambios Personales
+                  </button>
+                </div>
               </div>
+
+              {/* ACORDEÓN 2: COBROS Y REGLAS DE ALUMNOS */}
+              <div data-tour="profile-finance-config" className="border border-zinc-800 rounded-xl bg-zinc-900/40 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setProfileSection(profileSection === 'finance' ? null : 'finance')}
+                  className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-zinc-800/40 transition-colors"
+                >
+                  <span className="flex items-center gap-2.5 text-sm font-bold text-zinc-100">
+                    <DollarSign className="w-4 h-4 text-emerald-400" /> Cobros y Reglas de Alumnos
+                  </span>
+                  {profileSection === 'finance' ? <ChevronUp className="w-4 h-4 text-zinc-400" /> : <ChevronDown className="w-4 h-4 text-zinc-400" />}
+                </button>
+                <div className={profileSection === 'finance' ? 'p-4 pt-2 border-t border-zinc-800/70 flex flex-col gap-4' : 'hidden'}>
+                  <div className="p-4 border border-zinc-800 bg-zinc-900/50 rounded-xl flex flex-col gap-4">
+                    <h3 className="text-sm font-bold text-emerald-400">Configuración Financiera (Alumnos)</h3>
+                    <p className="text-xs text-zinc-500">Define cómo cobras a tus alumnos para que el panel financiero calcule tus ingresos esperados.</p>
+                    <div className="flex flex-col sm:flex-row gap-4">
+                      <div className="flex flex-col gap-1 w-full">
+                        <label className="text-xs text-zinc-400 font-semibold">Modelo de Cobro</label>
+                        <select name="tipo_cobro" defaultValue={profile.tipo_cobro_alumnos || "por_alumno"} className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white outline-none">
+                          <option value="por_alumno">Mensualidad por Alumno</option>
+                          <option value="fijo">Ingreso Fijo Global</option>
+                        </select>
+                      </div>
+                      <div className="flex flex-col gap-1 w-full">
+                        <label className="text-xs text-zinc-400 font-semibold">Tarifa ($)</label>
+                        <input name="precio_cobro" type="number" step="0.01" min="0" defaultValue={profile.precio_cobro_alumnos || ""} placeholder="Ej. 1500" className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white" />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Gym mode overlay - dims when in gym mode */}
+                  <div className={`p-4 border border-zinc-800 bg-zinc-900/50 rounded-xl flex flex-col gap-4 relative transition-opacity ${gymConfig?.tipo_cuenta === "gimnasio" ? "opacity-40 pointer-events-none" : ""}`}>
+                    {gymConfig?.tipo_cuenta === "gimnasio" && <div className="absolute inset-0 flex items-center justify-center z-10 rounded-xl bg-zinc-950/30"><span className="bg-zinc-900/95 text-zinc-400 text-xs font-bold px-3 py-1.5 rounded-full border border-zinc-700 uppercase tracking-widest">Desactivado en Modo Gimnasio</span></div>}
+                    <h3 className="text-sm font-bold text-blue-400">Reglas Automáticas de Alumnos</h3>
+                    <p className="text-xs text-zinc-500">Configura qué pasa cuando un alumno nuevo ingresa y cómo se calculan sus vencimientos.</p>
+                    <div className="flex flex-col sm:flex-row gap-4">
+                      <div className="flex flex-col gap-1 w-full">
+                        <label className="text-xs text-zinc-400 font-semibold">Estado inicial por defecto</label>
+                        <select 
+                          name="config_estado_alumno_default" 
+                          defaultValue={profile.config_estado_alumno_default || "activo"} 
+                          className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white outline-none"
+                        >
+                          <option value="activo">Activo (Puede usar la app al instante)</option>
+                          <option value="suspendido">Suspendido (Debes activarlo manualmente)</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-4 mt-2">
+                      <div className="flex flex-col gap-1 w-full">
+                        <label className="text-xs text-zinc-400 font-semibold">Cálculo de Vencimiento de Pago</label>
+                        <select 
+                          name="config_vencimiento_tipo" 
+                          defaultValue={profile.config_vencimiento_tipo || "individual"} 
+                          className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white outline-none"
+                        >
+                          <option value="individual">Individual (30 días desde que paga o se registra)</option>
+                          <option value="fijo">Fijo para todos (Un día específico del mes)</option>
+                          <option value="fijo_por_alumno">Día distinto por alumno</option>
+                        </select>
+                      </div>
+                      <div className="flex flex-col gap-1 w-full">
+                        <label className="text-xs text-zinc-400 font-semibold">Día de vencimiento (si es fijo)</label>
+                        <input 
+                          name="config_vencimiento_dia" 
+                          type="number" 
+                          min="1" max="31" 
+                          defaultValue={profile.config_vencimiento_dia || ""} 
+                          placeholder="Ej. 10" 
+                          className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white" 
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <button type="submit" className="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-bold text-xs uppercase tracking-widest text-white transition-all shadow-lg shadow-emerald-500/20">
+                    Guardar Cobros y Reglas
+                  </button>
+                </div>
+              </div>
+            </form>
+
+            {/* ACORDEÓN 3: MODO GIMNASIO */}
+            <div data-tour="profile-gym-mode" className="border border-zinc-800 rounded-xl bg-zinc-900/40 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setProfileSection(profileSection === 'gym' ? null : 'gym')}
+                className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-zinc-800/40 transition-colors"
+              >
+                <span className="flex items-center gap-2.5 text-sm font-bold text-zinc-100">
+                  <Dumbbell className="w-4 h-4 text-amber-400" /> Modo Gimnasio
+                </span>
+                {profileSection === 'gym' ? <ChevronUp className="w-4 h-4 text-zinc-400" /> : <ChevronDown className="w-4 h-4 text-zinc-400" />}
+              </button>
+              {profileSection === 'gym' && (
+                <div className="p-4 pt-2 border-t border-zinc-800/70">
+                  <React.Suspense fallback={<ModuleLoader />}>
+                    <GymConfigPanel />
+                  </React.Suspense>
+                </div>
+              )}
             </div>
 
-            {/* SECCIÓN DOCUMENTACIÓN LEGAL Y PRIVACIDAD */}
-            <div className="border-t border-zinc-800/80 my-2" />
-            <div className="rounded-xl p-4 bg-zinc-900/50 border border-zinc-800 flex flex-col gap-3">
-              <div className="flex items-center gap-2.5">
-                <FileText className="w-4 h-4 text-blue-400 shrink-0" />
-                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-300">
-                  Términos y Privacidad de la Plataforma
-                </h3>
-              </div>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Accede a las condiciones del servicio y las políticas de privacidad y protección de datos vigentes:
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <a
-                  href="/Syncro_Terminos_y_Condiciones.pdf"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-between p-3 rounded-lg bg-zinc-950/70 hover:bg-zinc-800/80 border border-zinc-800 hover:border-zinc-700 text-xs text-zinc-200 hover:text-white transition-all group cursor-pointer"
-                >
-                  <span className="flex items-center gap-2 font-semibold">
-                    <FileText className="w-3.5 h-3.5 text-blue-400 group-hover:scale-110 transition-transform" />
-                    Términos y Condiciones
-                  </span>
-                  <ExternalLink className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300 transition-colors" />
-                </a>
-                <a
-                  href="/Syncro_Politica_de_Privacidad.pdf"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-between p-3 rounded-lg bg-zinc-950/70 hover:bg-zinc-800/80 border border-zinc-800 hover:border-zinc-700 text-xs text-zinc-200 hover:text-white transition-all group cursor-pointer"
-                >
-                  <span className="flex items-center gap-2 font-semibold">
-                    <Shield className="w-3.5 h-3.5 text-blue-400 group-hover:scale-110 transition-transform" />
-                    Políticas de Privacidad
-                  </span>
-                  <ExternalLink className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300 transition-colors" />
-                </a>
-              </div>
+            {/* ACORDEÓN 4: VALORACIONES, RIR/RPE Y VISIBILIDAD */}
+            <div className="border border-zinc-800 rounded-xl bg-zinc-900/40 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setProfileSection(profileSection === 'assessments' ? null : 'assessments')}
+                className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-zinc-800/40 transition-colors"
+              >
+                <span className="flex items-center gap-2.5 text-sm font-bold text-zinc-100">
+                  <Sliders className="w-4 h-4 text-indigo-400" /> Valoraciones, RIR/RPE y Visibilidad
+                </span>
+                {profileSection === 'assessments' ? <ChevronUp className="w-4 h-4 text-zinc-400" /> : <ChevronDown className="w-4 h-4 text-zinc-400" />}
+              </button>
+              {profileSection === 'assessments' && (
+                <div className="p-4 pt-2 border-t border-zinc-800/70">
+                  <React.Suspense fallback={<ModuleLoader />}>
+                    <AssessmentConfigPanel />
+                  </React.Suspense>
+                </div>
+              )}
             </div>
 
+            {/* ACORDEÓN 5: TÉRMINOS, PRIVACIDAD Y CUENTA */}
+            <div className="border border-zinc-800 rounded-xl bg-zinc-900/40 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setProfileSection(profileSection === 'account' ? null : 'account')}
+                className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-zinc-800/40 transition-colors"
+              >
+                <span className="flex items-center gap-2.5 text-sm font-bold text-zinc-100">
+                  <Shield className="w-4 h-4 text-zinc-400" /> Términos, Privacidad y Cuenta
+                </span>
+                {profileSection === 'account' ? <ChevronUp className="w-4 h-4 text-zinc-400" /> : <ChevronDown className="w-4 h-4 text-zinc-400" />}
+              </button>
+              {profileSection === 'account' && (
+                <div className="p-4 pt-2 border-t border-zinc-800/70 flex flex-col gap-4">
+                  <div className="rounded-xl p-4 bg-zinc-900/50 border border-zinc-800 flex flex-col gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <FileText className="w-4 h-4 text-blue-400 shrink-0" />
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-300">
+                        Términos y Privacidad de la Plataforma
+                      </h3>
+                    </div>
+                    <p className="text-xs text-zinc-400 leading-relaxed">
+                      Accede a las condiciones del servicio y las políticas de privacidad y protección de datos vigentes:
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                      <a
+                        href="/Syncro_Terminos_y_Condiciones.pdf"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between p-3 rounded-lg bg-zinc-950/70 hover:bg-zinc-800/80 border border-zinc-800 hover:border-zinc-700 text-xs text-zinc-200 hover:text-white transition-all group cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2 font-semibold">
+                          <FileText className="w-3.5 h-3.5 text-blue-400 group-hover:scale-110 transition-transform" />
+                          Términos y Condiciones
+                        </span>
+                        <ExternalLink className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300 transition-colors" />
+                      </a>
+                      <a
+                        href="/Syncro_Politica_de_Privacidad.pdf"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between p-3 rounded-lg bg-zinc-950/70 hover:bg-zinc-800/80 border border-zinc-800 hover:border-zinc-700 text-xs text-zinc-200 hover:text-white transition-all group cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2 font-semibold">
+                          <Shield className="w-3.5 h-3.5 text-blue-400 group-hover:scale-110 transition-transform" />
+                          Políticas de Privacidad
+                        </span>
+                        <ExternalLink className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-300 transition-colors" />
+                      </a>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl p-4 bg-red-950/20 border border-red-900/30 flex flex-col gap-3">
+                    <div className="flex items-start gap-3">
+                      <div className="p-2 bg-red-900/30 rounded-lg shrink-0 mt-0.5">
+                        <ShieldAlert className="w-4 h-4 text-red-400" />
+                      </div>
+                      <div className="flex-1">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-red-400/90">
+                          Zona Peligrosa
+                        </h3>
+                        <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
+                          Si decides cancelar tu suscripción a Syncro, tu acceso y el de todos tus alumnos quedarán pausados inmediatamente. Tus datos y rutinas se conservarán intactos y podrás reactivar tu cuenta en cualquier momento.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="pt-2 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCancelConfirmText("");
+                          setIsCancelModalOpen(true);
+                        }}
+                        className="px-3 py-2 text-xs font-semibold text-red-400 hover:text-red-300 bg-red-950/40 hover:bg-red-900/30 border border-red-900/50 rounded-lg transition-colors cursor-pointer"
+                      >
+                        Cancelar Suscripción
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </section>
         )}
       </div>
