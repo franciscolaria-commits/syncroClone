@@ -181,6 +181,7 @@ from app.routers.evaluations import router as evaluations_router
 from app.routers.qr import router as qr_router
 from app.routers.gym_config import router as gym_config_router
 from app.routers.assessments import router as assessments_router
+from app.routers.analytics import router as analytics_router
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
@@ -263,6 +264,7 @@ async def parental_consent_guardian_middleware(request: Request, call_next):
         "/api/v1/students/me/attendance",
         "/api/v1/students/me/anamnesis",
         "/api/v1/students/me/pre-checkin",
+        "/api/v1/students/me/analytics",
     )
     if any(path.startswith(prefix) for prefix in guarded_prefixes):
         auth_header = request.headers.get("authorization")
@@ -337,6 +339,7 @@ app.include_router(evaluations_router)
 app.include_router(qr_router)
 app.include_router(gym_config_router)
 app.include_router(assessments_router)
+app.include_router(analytics_router)
 
 
 

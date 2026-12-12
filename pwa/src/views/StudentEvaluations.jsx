@@ -1,7 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Camera, Activity, FileText, Upload, Plus, Trash2, CheckCircle2, X } from 'lucide-react';
+import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend } from 'recharts';
 import { api } from '../services/api.js';
 import { DEMO_STUDENT_ID, DEMO_PHYSICAL_EVALS, DEMO_BODY_COMPS } from '../utils/onboardingDemoData.js';
+
+const PHYS_METRICS = [
+  { key: 'rm_sentadilla', label: 'Sentadilla 1RM (kg)', color: '#10b981' },
+  { key: 'rm_banco', label: 'Banco 1RM (kg)', color: '#3b82f6' },
+  { key: 'rm_peso_muerto', label: 'Peso Muerto 1RM (kg)', color: '#f59e0b' },
+  { key: 'cmj_cm', label: 'Salto CMJ (cm)', color: '#a855f7' },
+  { key: 'cooper_m', label: 'Test Cooper (m)', color: '#06b6d4' },
+  { key: 'dominadas_reps', label: 'Dominadas (reps)', color: '#ec4899' },
+];
 
 const StudentEvaluations = ({ providedStudentId }) => {
   const [activeTab, setActiveTab] = useState('fisico');
@@ -18,6 +28,33 @@ const StudentEvaluations = ({ providedStudentId }) => {
   const [formData, setFormData] = useState({ visible_para_entrenador: true });
   const [uploading, setUploading] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState(null);
+  const [physMetric, setPhysMetric] = useState('rm_sentadilla');
+
+  const physChartData = useMemo(() => {
+    return [...physicalEvals]
+      .sort((a, b) => new Date(a.fecha) - new Date(b.fecha))
+      .map(ev => ({
+        ...ev,
+        fechaStr: new Date(ev.fecha).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }),
+      }));
+  }, [physicalEvals]);
+
+  const bodyChartData = useMemo(() => {
+    return [...bodyComps]
+      .sort((a, b) => new Date(a.fecha) - new Date(b.fecha))
+      .map(ev => ({
+        ...ev,
+        fechaStr: new Date(ev.fecha).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }),
+      }));
+  }, [bodyComps]);
+
+  const getDelta = (arr, field) => {
+    const valid = arr.filter(x => x[field] !== null && x[field] !== undefined);
+    if (valid.length < 2) return null;
+    const first = Number(valid[0][field]);
+    const last = Number(valid[valid.length - 1][field]);
+    return { first, last, diff: Number((last - first).toFixed(1)) };
+  };
 
   useEffect(() => {
     if (providedStudentId) {
@@ -254,7 +291,63 @@ const StudentEvaluations = ({ providedStudentId }) => {
 
       {/* HISTORIAL */}
       {!showForm && activeTab === 'fisico' && (
-        <div className="overflow-x-auto">
+        <div className="space-y-6">
+          {physChartData.length >= 2 && (
+            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                <div>
+                  <h3 className="text-sm font-black uppercase tracking-wider text-white">Evolución de Tests Físicos</h3>
+                  <p className="text-[11px] text-zinc-400">Comparativa automática desde tu primera evaluación</p>
+                </div>
+                <select
+                  value={physMetric}
+                  onChange={(e) => setPhysMetric(e.target.value)}
+                  className="bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-1.5 text-xs font-bold text-white outline-none"
+                >
+                  {PHYS_METRICS.map(m => (
+                    <option key={m.key} value={m.key}>{m.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+                {PHYS_METRICS.slice(0, 4).map(m => {
+                  const d = getDelta(physChartData, m.key);
+                  if (!d) return null;
+                  return (
+                    <div key={m.key} className="bg-zinc-950 border border-zinc-800 rounded-xl p-3">
+                      <span className="text-[10px] text-zinc-500 uppercase font-bold block truncate">{m.label}</span>
+                      <div className="flex items-baseline gap-2 mt-1">
+                        <span className="text-lg font-black text-white">{d.last}</span>
+                        <span className={`text-xs font-bold ${d.diff >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                          {d.diff >= 0 ? `+${d.diff}` : d.diff}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="w-full h-60">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={physChartData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
+                    <XAxis dataKey="fechaStr" stroke="#a1a1aa" tick={{ fill: '#a1a1aa', fontSize: 11 }} />
+                    <YAxis stroke="#a1a1aa" tick={{ fill: '#a1a1aa', fontSize: 11 }} domain={['auto', 'auto']} />
+                    <RechartsTooltip contentStyle={{ backgroundColor: '#18181b', borderColor: '#27272a', color: '#fff' }} />
+                    <Line
+                      type="monotone"
+                      dataKey={physMetric}
+                      name={PHYS_METRICS.find(m => m.key === physMetric)?.label || physMetric}
+                      stroke={PHYS_METRICS.find(m => m.key === physMetric)?.color || '#10b981'}
+                      strokeWidth={3}
+                      dot={{ r: 4 }}
+                      connectNulls
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          )}
+          <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-zinc-800">
@@ -290,11 +383,57 @@ const StudentEvaluations = ({ providedStudentId }) => {
               {physicalEvals.length === 0 && <tr><td colSpan={userRole !== 'entrenador' ? "8" : "7"} className="p-4 text-center text-zinc-500">Sin registros físicos</td></tr>}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
       {!showForm && activeTab === 'cuerpo' && (
-        <div className="overflow-x-auto">
+        <div className="space-y-6">
+          {bodyChartData.length >= 2 && (
+            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
+              <h3 className="text-sm font-black uppercase tracking-wider text-white mb-1">Evolución Corporal y Bioimpedancia</h3>
+              <p className="text-[11px] text-zinc-400 mb-4">Cambios acumulados desde la primera medición</p>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+                {[
+                  { key: 'peso', label: 'Peso (kg)', invert: false },
+                  { key: 'porcentaje_grasa', label: '% Grasa', invert: true },
+                  { key: 'porcentaje_musculo', label: '% Músculo', invert: false },
+                  { key: 'perimetro_cintura', label: 'Cintura (cm)', invert: true },
+                ].map(item => {
+                  const d = getDelta(bodyChartData, item.key);
+                  if (!d) return null;
+                  const good = item.invert ? d.diff <= 0 : d.diff >= 0;
+                  return (
+                    <div key={item.key} className="bg-zinc-950 border border-zinc-800 rounded-xl p-3">
+                      <span className="text-[10px] text-zinc-500 uppercase font-bold block">{item.label}</span>
+                      <div className="flex items-baseline gap-2 mt-1">
+                        <span className="text-lg font-black text-white">{d.last}</span>
+                        <span className={`text-xs font-bold ${good ? 'text-emerald-400' : 'text-amber-400'}`}>
+                          {d.diff > 0 ? `+${d.diff}` : d.diff}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="w-full h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={bodyChartData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
+                    <XAxis dataKey="fechaStr" stroke="#a1a1aa" tick={{ fill: '#a1a1aa', fontSize: 11 }} />
+                    <YAxis yAxisId="left" stroke="#3b82f6" tick={{ fill: '#3b82f6', fontSize: 11 }} domain={['auto', 'auto']} />
+                    <YAxis yAxisId="right" orientation="right" stroke="#10b981" tick={{ fill: '#10b981', fontSize: 11 }} domain={['auto', 'auto']} />
+                    <RechartsTooltip contentStyle={{ backgroundColor: '#18181b', borderColor: '#27272a', color: '#fff' }} />
+                    <Legend />
+                    <Line yAxisId="left" type="monotone" dataKey="peso" name="Peso (kg)" stroke="#3b82f6" strokeWidth={2.5} dot={{ r: 3 }} connectNulls />
+                    <Line yAxisId="right" type="monotone" dataKey="porcentaje_grasa" name="% Grasa" stroke="#f59e0b" strokeWidth={2.5} dot={{ r: 3 }} connectNulls />
+                    <Line yAxisId="right" type="monotone" dataKey="porcentaje_musculo" name="% Músculo" stroke="#10b981" strokeWidth={2.5} dot={{ r: 3 }} connectNulls />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          )}
+          <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-zinc-800">
@@ -328,6 +467,7 @@ const StudentEvaluations = ({ providedStudentId }) => {
               {bodyComps.length === 0 && <tr><td colSpan={userRole !== 'entrenador' ? "7" : "6"} className="p-4 text-center text-zinc-500">Sin registros de bioimpedancia</td></tr>}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 

@@ -1,9 +1,15 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../services/api.js';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, LineChart, Line, XAxis, YAxis, CartesianGrid, Legend } from 'recharts';
+import {
+  PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip,
+  LineChart, Line, XAxis, YAxis, CartesianGrid, Legend,
+  BarChart, Bar, ComposedChart, ReferenceLine
+} from 'recharts';
+import { FileDown, TrendingUp, TrendingDown } from 'lucide-react';
 import SessionHistory from '../components/SessionHistory.jsx';
 import StudentEvaluations from './StudentEvaluations.jsx';
+import ProgressReportModal from '../components/ProgressReportModal.jsx';
 import {
   DEMO_STUDENT_ID,
   DEMO_STATS,
@@ -37,7 +43,16 @@ const ShieldIcon = ({ className }) => (
 
 export default function StudentProgress({ studentId, forcedTab }) {
   const [selectedExercise, setSelectedExercise] = React.useState('');
-  const [progressTab, setProgressTab] = React.useState(forcedTab || 'training'); // training, evaluations
+  const [progressTab, setProgressTab] = React.useState(forcedTab || 'training'); // training, evaluations, anamnesis
+  const [range, setRange] = React.useState('30d');
+  const [showReportModal, setShowReportModal] = React.useState(false);
+  const [chartMetrics, setChartMetrics] = React.useState({
+    e1rm: true,
+    e1rmAdj: false,
+    peso: true,
+    volumen: false,
+  });
+  const isCoach = !!studentId;
   const isDemo = studentId === DEMO_STUDENT_ID;
 
   React.useEffect(() => {
@@ -77,15 +92,33 @@ export default function StudentProgress({ studentId, forcedTab }) {
     enabled: !!studentId && !isDemo,
   });
 
-  const availableExercises = chartData ? [...new Set(chartData.map(d => d.ejercicio_nombre))] : [];
+  const { data: analyticsData } = useQuery({
+    queryKey: ['studentAnalytics', studentId || 'me', range],
+    queryFn: () => api.get(studentId ? `/api/v1/coaches/students/${studentId}/analytics?range=${range}` : `/api/v1/students/me/analytics?range=${range}`).catch(() => null),
+    enabled: !isDemo,
+  });
+
+  const detailExercisesMap = analyticsData?.ejercicios_detalle || {};
+  const detailExerciseNames = Object.keys(detailExercisesMap);
+  const availableExercises = detailExerciseNames.length > 0
+    ? detailExerciseNames
+    : (chartData ? [...new Set(chartData.map(d => d.ejercicio_nombre))] : []);
   
   React.useEffect(() => {
-    if (availableExercises.length > 0 && !selectedExercise) {
+    if (availableExercises.length > 0 && (!selectedExercise || !availableExercises.includes(selectedExercise))) {
       setSelectedExercise(availableExercises[0]);
     }
   }, [availableExercises, selectedExercise]);
 
-  const filteredChartData = chartData ? chartData.filter(d => d.ejercicio_nombre === selectedExercise) : [];
+  const filteredChartData = detailExerciseNames.length > 0
+    ? (detailExercisesMap[selectedExercise] || [])
+    : (chartData ? chartData.filter(d => d.ejercicio_nombre === selectedExercise) : []);
+
+  const vis = analyticsData?.visibilidad_alumno || {};
+  const showMuscleMap = isCoach || !!vis.mapa_volumen;
+  const showReadinessLoad = isCoach || !!vis.readiness_vs_carga;
+  const showRirRpeDetail = isCoach || !!vis.detalle_rir_rpe;
+  const kpis = analyticsData?.kpis || null;
 
   if (loadingStats) {
     return (
@@ -196,6 +229,101 @@ export default function StudentProgress({ studentId, forcedTab }) {
       ) : (
       <div data-tour="student-progress-training" className="grid grid-cols-1 lg:grid-cols-12 gap-4 auto-rows-min">
 
+      {/* BARRA SUPERIOR DE CONTROL + EXPORTACIÓN PDF */}
+      {!isDemo && (
+        <div className="lg:col-span-12 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-zinc-900 border border-zinc-800 rounded-2xl p-4">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-bold uppercase text-zinc-400 mr-2">Período:</span>
+            {[
+              { id: '30d', label: '30 Días' },
+              { id: '90d', label: '90 Días' },
+              { id: '180d', label: '6 Meses' },
+              { id: 'all', label: 'Todo' },
+            ].map(opt => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setRange(opt.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                  range === opt.id ? 'bg-emerald-500 text-black' : 'bg-zinc-950 text-zinc-400 hover:text-white border border-zinc-800'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          {analyticsData && (
+            <button
+              type="button"
+              onClick={() => setShowReportModal(true)}
+              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 self-start sm:self-auto"
+            >
+              <FileDown className="w-4 h-4" /> Exportar Reporte (PDF)
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* SECCIÓN 1: KPIs EJECUTIVOS CON DELTAS */}
+      {kpis && (
+        <div className="lg:col-span-12 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+          {[
+            {
+              label: 'Volumen Efectivo',
+              val: `${Math.round(kpis.volumen_efectivo_kg?.valor || 0).toLocaleString()} kg`,
+              delta: kpis.volumen_efectivo_kg?.delta_pct,
+              sub: `${kpis.series_efectivas?.valor || 0} series efectivas`,
+            },
+            {
+              label: 'Adherencia',
+              val: `${kpis.adherencia_pct?.valor ?? 0}%`,
+              delta: kpis.adherencia_pct?.delta_pct,
+              sub: `${kpis.sesiones_completadas?.valor || 0} sesiones`,
+            },
+            {
+              label: 'Racha Activa',
+              val: `${kpis.racha_semanas?.valor ?? 0} sem`,
+              delta: null,
+              sub: 'Semanas consecutivas',
+            },
+            {
+              label: 'PRs Superados',
+              val: `${kpis.prs_periodo?.valor ?? 0}`,
+              delta: null,
+              sub: 'En el período',
+            },
+            {
+              label: 'Readiness Prom.',
+              val: kpis.readiness_promedio?.valor !== null && kpis.readiness_promedio?.valor !== undefined ? `${kpis.readiness_promedio.valor}%` : '-',
+              delta: kpis.readiness_promedio?.delta_pct,
+              sub: 'Check-in Pre-Entreno',
+            },
+            {
+              label: 'Intensidad Prom.',
+              val: kpis.rir_promedio?.valor !== null && kpis.rir_promedio?.valor !== undefined
+                ? `RIR ${kpis.rir_promedio.valor}`
+                : (kpis.rpe_promedio?.valor !== null && kpis.rpe_promedio?.valor !== undefined ? `RPE ${kpis.rpe_promedio.valor}` : '-'),
+              delta: null,
+              sub: 'Autorregulación',
+            },
+          ].map((card, i) => (
+            <div key={i} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 flex flex-col justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">{card.label}</span>
+              <div className="flex items-baseline gap-2 my-1.5 flex-wrap">
+                <span className="text-2xl font-black text-white tracking-tight">{card.val}</span>
+                {card.delta !== null && card.delta !== undefined && (
+                  <span className={`inline-flex items-center gap-0.5 text-[11px] font-bold px-1.5 py-0.5 rounded ${card.delta >= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'}`}>
+                    {card.delta >= 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+                    {card.delta >= 0 ? `+${card.delta}%` : `${card.delta}%`}
+                  </span>
+                )}
+              </div>
+              <span className="text-[10px] text-zinc-500">{card.sub}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* ASISTENCIA HERO */}
       <div className="lg:col-span-12 border border-zinc-800 bg-zinc-900 p-6 md:p-10 flex flex-col">
         <h2 className="text-2xl md:text-4xl font-black text-white uppercase tracking-tighter mb-8 border-b border-zinc-800 pb-4">
@@ -243,14 +371,33 @@ export default function StudentProgress({ studentId, forcedTab }) {
       </div>
       
       {/* CHART HERO */}
-      <div className="lg:col-span-12 border border-zinc-800 bg-zinc-900 p-6 md:p-10">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 border-b border-zinc-800 pb-4">
-          <h2 className="text-2xl md:text-4xl font-black text-white uppercase tracking-tighter">GRÁFICO DE PROGRESO</h2>
+      <div className="lg:col-span-12 border border-zinc-800 bg-zinc-900 p-6 md:p-10 rounded-2xl">
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-6 border-b border-zinc-800 pb-4">
+          <div>
+            <h2 className="text-2xl md:text-3xl font-black text-white uppercase tracking-tighter">EVOLUCIÓN POR EJERCICIO</h2>
+            <div className="flex flex-wrap gap-2 mt-3">
+              {[
+                { key: 'e1rm', label: 'e1RM (kg)', color: 'text-blue-400 border-blue-500/40 bg-blue-500/10' },
+                { key: 'e1rmAdj', label: 'e1RM Ajustado RIR', color: 'text-cyan-400 border-cyan-500/40 bg-cyan-500/10' },
+                { key: 'peso', label: 'Peso Máx (kg)', color: 'text-emerald-400 border-emerald-500/40 bg-emerald-500/10' },
+                { key: 'volumen', label: 'Volumen (kg)', color: 'text-amber-400 border-amber-500/40 bg-amber-500/10' },
+              ].map(m => (
+                <button
+                  key={m.key}
+                  type="button"
+                  onClick={() => setChartMetrics(prev => ({ ...prev, [m.key]: !prev[m.key] }))}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${chartMetrics[m.key] ? m.color : 'border-zinc-800 bg-zinc-950 text-zinc-500'}`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </div>
           {availableExercises.length > 0 && (
             <select 
               value={selectedExercise}
               onChange={e => setSelectedExercise(e.target.value)}
-              className="mt-4 sm:mt-0 bg-zinc-950 border border-zinc-700 text-white p-2 outline-none font-bold text-sm uppercase tracking-widest cursor-pointer"
+              className="bg-zinc-950 border border-zinc-700 text-white px-3 py-2 rounded-xl outline-none font-bold text-sm uppercase tracking-wider cursor-pointer"
             >
               {availableExercises.map(ex => (
                 <option key={ex} value={ex}>{ex}</option>
@@ -262,27 +409,143 @@ export default function StudentProgress({ studentId, forcedTab }) {
         {loadingChart ? (
            <p className="text-zinc-700 font-black text-3xl uppercase tracking-tighter">CARGANDO GRÁFICO...</p>
         ) : filteredChartData.length === 0 ? (
-           <p className="text-zinc-700 font-black text-3xl uppercase tracking-tighter">SIN DATOS PARA GRAFICAR.</p>
+           <p className="text-zinc-700 font-black text-2xl uppercase tracking-tighter">SIN DATOS PARA GRAFICAR.</p>
         ) : (
-           <div className="w-full h-[400px]">
-             <ResponsiveContainer width="100%" height="100%">
-               <LineChart data={filteredChartData}>
-                 <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
-                 <XAxis dataKey="fecha" stroke="#a1a1aa" tick={{fill: '#a1a1aa', fontSize: 12}} tickMargin={10} minTickGap={30} />
-                 <YAxis yAxisId="left" stroke="#3b82f6" tick={{fill: '#3b82f6', fontSize: 12}} domain={['auto', 'auto']} />
-                 <YAxis yAxisId="right" orientation="right" stroke="#10b981" tick={{fill: '#10b981', fontSize: 12}} domain={['auto', 'auto']} />
-                 <RechartsTooltip 
-                   contentStyle={{ backgroundColor: '#18181b', borderColor: '#27272a', color: '#fff' }}
-                   itemStyle={{ fontWeight: 'bold' }}
-                 />
-                 <Legend wrapperStyle={{ paddingTop: '20px' }} />
-                 <Line yAxisId="left" type="monotone" dataKey="max_e1rm" name="e1RM (Fuerza Estimada) [KG]" stroke="#3b82f6" strokeWidth={3} dot={{ r: 4, fill: '#3b82f6', strokeWidth: 2 }} activeDot={{ r: 6 }} />
-                 <Line yAxisId="right" type="monotone" dataKey="max_peso" name="Peso Real Máx [KG]" stroke="#10b981" strokeWidth={3} dot={{ r: 4, fill: '#10b981', strokeWidth: 2 }} activeDot={{ r: 6 }} />
-               </LineChart>
-             </ResponsiveContainer>
+           <div className="space-y-6">
+             <div className="w-full h-[360px]">
+               <ResponsiveContainer width="100%" height="100%">
+                 <LineChart data={filteredChartData}>
+                   <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
+                   <XAxis dataKey="fecha" stroke="#a1a1aa" tick={{fill: '#a1a1aa', fontSize: 12}} tickMargin={10} minTickGap={30} />
+                   <YAxis yAxisId="left" stroke="#3b82f6" tick={{fill: '#3b82f6', fontSize: 12}} domain={['auto', 'auto']} />
+                   <YAxis yAxisId="right" orientation="right" stroke="#10b981" tick={{fill: '#10b981', fontSize: 12}} domain={['auto', 'auto']} />
+                   <RechartsTooltip 
+                     contentStyle={{ backgroundColor: '#18181b', borderColor: '#27272a', color: '#fff' }}
+                     itemStyle={{ fontWeight: 'bold' }}
+                   />
+                   <Legend wrapperStyle={{ paddingTop: '16px' }} />
+                   {chartMetrics.e1rm && (
+                     <Line yAxisId="left" type="monotone" dataKey="max_e1rm" name="e1RM [KG]" stroke="#3b82f6" strokeWidth={3} dot={{ r: 4 }} />
+                   )}
+                   {chartMetrics.e1rmAdj && detailExerciseNames.length > 0 && (
+                     <Line yAxisId="left" type="monotone" dataKey="max_e1rm_ajustado" name="e1RM Ajustado RIR [KG]" stroke="#06b6d4" strokeWidth={2.5} strokeDasharray="5 5" dot={{ r: 3 }} />
+                   )}
+                   {chartMetrics.peso && (
+                     <Line yAxisId="right" type="monotone" dataKey="max_peso" name="Peso Real Máx [KG]" stroke="#10b981" strokeWidth={3} dot={{ r: 4 }} />
+                   )}
+                   {chartMetrics.volumen && detailExerciseNames.length > 0 && (
+                     <Line yAxisId="right" type="monotone" dataKey="volumen_efectivo" name="Volumen Sesión [KG]" stroke="#f59e0b" strokeWidth={2} dot={{ r: 3 }} />
+                   )}
+                 </LineChart>
+               </ResponsiveContainer>
+             </div>
+
+             {showRirRpeDetail && filteredChartData.some(d => d.rir_real !== null && d.rir_real !== undefined || d.rpe_real !== null && d.rpe_real !== undefined) && (
+               <div className="pt-4 border-t border-zinc-800">
+                 <h3 className="text-xs font-bold uppercase tracking-widest text-zinc-400 mb-3">Autorregulación: RIR / RPE Real vs Objetivo</h3>
+                 <div className="w-full h-52">
+                   <ResponsiveContainer width="100%" height="100%">
+                     <LineChart data={filteredChartData}>
+                       <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
+                       <XAxis dataKey="fecha" stroke="#a1a1aa" tick={{ fill: '#a1a1aa', fontSize: 11 }} />
+                       <YAxis stroke="#a1a1aa" tick={{ fill: '#a1a1aa', fontSize: 11 }} domain={[0, 10]} />
+                       <RechartsTooltip contentStyle={{ backgroundColor: '#18181b', borderColor: '#27272a', color: '#fff' }} />
+                       <Legend />
+                       <Line type="monotone" dataKey="rir_real" name="RIR Real" stroke="#10b981" strokeWidth={2.5} connectNulls />
+                       <Line type="monotone" dataKey="rir_objetivo" name="RIR Objetivo" stroke="#10b981" strokeDasharray="4 4" strokeWidth={2} dot={false} connectNulls />
+                       <Line type="monotone" dataKey="rpe_real" name="RPE Real" stroke="#818cf8" strokeWidth={2.5} connectNulls />
+                       <Line type="monotone" dataKey="rpe_objetivo" name="RPE Objetivo" stroke="#818cf8" strokeDasharray="4 4" strokeWidth={2} dot={false} connectNulls />
+                     </LineChart>
+                   </ResponsiveContainer>
+                 </div>
+               </div>
+             )}
            </div>
         )}
       </div>
+
+      {/* SECCIÓN 3: MAPA DE VOLUMEN POR GRUPO MUSCULAR */}
+      {showMuscleMap && analyticsData?.volumen_por_musculo?.length > 0 && (
+        <div className="lg:col-span-6 border border-zinc-800 bg-zinc-900 rounded-2xl p-6">
+          <h3 className="text-lg font-black text-white uppercase tracking-tight mb-1">Mapa de Volumen Muscular</h3>
+          <p className="text-xs text-zinc-400 mb-4">Series efectivas semanales promedio (referencia óptima: 10–20/sem)</p>
+          <div className="w-full h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={analyticsData.volumen_por_musculo} layout="vertical" margin={{ left: 10, right: 20 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#27272a" horizontal={false} />
+                <XAxis type="number" stroke="#a1a1aa" tick={{ fill: '#a1a1aa', fontSize: 11 }} />
+                <YAxis type="category" dataKey="grupo" stroke="#e4e4e7" tick={{ fill: '#e4e4e7', fontSize: 12, fontWeight: 'bold' }} width={85} />
+                <RechartsTooltip contentStyle={{ backgroundColor: '#18181b', borderColor: '#27272a', color: '#fff' }} />
+                <ReferenceLine x={10} stroke="#10b981" strokeDasharray="3 3" />
+                <ReferenceLine x={20} stroke="#f59e0b" strokeDasharray="3 3" />
+                <Bar dataKey="series_semanales" name="Series / semana" fill="#3b82f6" radius={[0, 6, 6, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      )}
+
+      {/* SECCIÓN 4: BIENESTAR Y FATIGA (READINESS VS CARGA) */}
+      {showReadinessLoad && analyticsData && (
+        <div className={`${showMuscleMap && analyticsData?.volumen_por_musculo?.length > 0 ? 'lg:col-span-6' : 'lg:col-span-12'} border border-zinc-800 bg-zinc-900 rounded-2xl p-6 flex flex-col gap-4`}>
+          <div>
+            <h3 className="text-lg font-black text-white uppercase tracking-tight mb-1">Bienestar (Readiness) vs Carga</h3>
+            <p className="text-xs text-zinc-400">Cruce entre Check-in Pre-Entreno y volumen entrenado</p>
+          </div>
+          {analyticsData.bienestar_vs_carga?.length > 0 ? (
+            <div className="w-full h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={analyticsData.bienestar_vs_carga}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
+                  <XAxis dataKey="fecha" stroke="#a1a1aa" tick={{ fill: '#a1a1aa', fontSize: 11 }} />
+                  <YAxis yAxisId="left" stroke="#10b981" domain={[0, 100]} tick={{ fill: '#10b981', fontSize: 11 }} />
+                  <YAxis yAxisId="right" orientation="right" stroke="#6366f1" tick={{ fill: '#6366f1', fontSize: 11 }} />
+                  <RechartsTooltip contentStyle={{ backgroundColor: '#18181b', borderColor: '#27272a', color: '#fff' }} />
+                  <Legend />
+                  <Bar yAxisId="right" dataKey="volumen_kg" name="Volumen (kg)" fill="#4f46e5" opacity={0.65} radius={[4, 4, 0, 0]} />
+                  <Line yAxisId="left" type="monotone" dataKey="readiness" name="Readiness (%)" stroke="#10b981" strokeWidth={3} dot={{ r: 3 }} connectNulls />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <p className="text-xs text-zinc-500 py-8 text-center">Sin datos de check-in pre-entreno en el período.</p>
+          )}
+        </div>
+      )}
+
+      {/* FEED DE EXPRESIÓN DEL ALUMNO */}
+      {showReadinessLoad && analyticsData?.timeline_feedback?.length > 0 && (
+        <div className="lg:col-span-12 border border-zinc-800 bg-zinc-900 rounded-2xl p-6">
+          <h3 className="text-lg font-black text-white uppercase tracking-tight mb-4">Expresión y Sensaciones del Alumno</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-72 overflow-y-auto pr-1">
+            {analyticsData.timeline_feedback.map((item, idx) => (
+              <div
+                key={idx}
+                className={`p-3.5 rounded-xl border text-xs ${
+                  item.tiene_molestia
+                    ? 'bg-amber-500/10 border-amber-500/30 text-amber-100'
+                    : 'bg-zinc-950 border-zinc-800 text-zinc-300'
+                }`}
+              >
+                <div className="flex justify-between items-center mb-1">
+                  <span className={`font-black uppercase text-[10px] ${item.tipo === 'pre_checkin' ? 'text-emerald-400' : 'text-indigo-400'}`}>
+                    {item.tipo === 'pre_checkin' ? 'Check-in Pre-Entreno' : 'Post-Entreno'}
+                    {item.readiness !== undefined && item.readiness !== null ? ` · Readiness ${item.readiness}%` : ''}
+                    {item.srpe ? ` · sRPE ${item.srpe}/10` : ''}
+                  </span>
+                  <span className="text-[10px] text-zinc-500">{new Date(item.fecha).toLocaleDateString('es-AR')}</span>
+                </div>
+                {item.texto && <p className="italic">"{item.texto}"</p>}
+                {item.tiene_molestia && (
+                  <p className="text-[11px] font-bold text-amber-300 mt-1">
+                    ⚠ Molestia: {(item.zonas || item.detalle_molestia?.zonas || []).join(', ') || 'Reportada'}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* LIGAS HERO (Fase 4.5) */}
       <div className="lg:col-span-12 border border-zinc-800 bg-zinc-900 p-6 md:p-10">
@@ -414,6 +677,15 @@ export default function StudentProgress({ studentId, forcedTab }) {
       </div>
 
     </div>
+    )}
+
+    {showReportModal && analyticsData && (
+      <ProgressReportModal
+        analytics={analyticsData}
+        range={range}
+        leagues={leagues}
+        onClose={() => setShowReportModal(false)}
+      />
     )}
     </div>
   );
