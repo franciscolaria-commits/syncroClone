@@ -64,9 +64,17 @@ export default function SessionHistory({ sessions }) {
                   {dateStr}
                   {session.nombre_dia && <span className="ml-2 text-indigo-400 font-medium">({session.nombre_dia})</span>}
                 </p>
-                <p className="text-xs text-zinc-500 mt-1">{timeStr} • {session.sets.length} series totales</p>
+                <p className="text-xs text-zinc-500 mt-1">
+                  {timeStr} • {session.sets.filter(s => s.tipo_serie !== 'aproximacion').length} series efectivas
+                  {session.srpe ? ` • sRPE ${session.srpe}/10` : ''}
+                </p>
               </div>
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2 sm:gap-4">
+                {session.reporto_molestia && (
+                  <span className="bg-amber-500/15 text-amber-400 text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wider border border-amber-500/30">
+                    Molestia
+                  </span>
+                )}
                 {session.nuevos_prs?.length > 0 && (
                   <span className="bg-amber-500/10 text-amber-500 text-[10px] font-bold px-2 py-1 rounded uppercase tracking-widest border border-amber-500/20">
                     PR Rompido
@@ -82,6 +90,24 @@ export default function SessionHistory({ sessions }) {
             {isExpanded && (
               <div className="p-4 border-t border-zinc-800 bg-zinc-950 flex flex-col gap-6">
                 
+                {session.comentario_alumno && (
+                  <div className="bg-zinc-900 border border-zinc-800 p-3 rounded-lg text-xs text-zinc-300">
+                    <span className="text-[10px] font-bold uppercase text-indigo-400 block mb-0.5">Sensaciones del alumno</span>
+                    "{session.comentario_alumno}"
+                  </div>
+                )}
+
+                {session.reporto_molestia && session.detalle_molestia && (
+                  <div className="bg-amber-500/10 border border-amber-500/30 p-3 rounded-lg text-xs text-amber-200">
+                    <span className="text-[10px] font-bold uppercase text-amber-400 block mb-0.5">
+                      Molestia reportada ({session.detalle_molestia.intensidad || '?'}/10)
+                    </span>
+                    {(session.detalle_molestia.zonas || []).join(', ')}
+                    {session.detalle_molestia.ejercicio_nombre ? ` en ${session.detalle_molestia.ejercicio_nombre}` : ''}
+                    {session.detalle_molestia.descripcion ? ` — "${session.detalle_molestia.descripcion}"` : ''}
+                  </div>
+                )}
+
                 {prevSession && (
                   <div className="bg-indigo-500/10 border border-indigo-500/20 p-3 rounded-lg text-xs text-indigo-300 flex items-center gap-2">
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path d="M10 12a2 2 0 100-4 2 2 0 000 4z" /><path fillRule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clipRule="evenodd" /></svg>
@@ -119,8 +145,22 @@ export default function SessionHistory({ sessions }) {
 
                           return (
                             <div key={set.id_set} className="grid grid-cols-4 gap-2 text-sm items-center py-1">
-                              <div className="text-zinc-400 font-mono">{sIdx + 1}</div>
-                              <div className="text-zinc-200 font-bold">{set.reps_logradas}</div>
+                              <div className="text-zinc-400 font-mono flex items-center gap-1.5">
+                                {set.tipo_serie === 'aproximacion' ? (
+                                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">Aprox</span>
+                                ) : (
+                                  <span>{sIdx + 1}</span>
+                                )}
+                              </div>
+                              <div className="text-zinc-200 font-bold">
+                                {set.reps_logradas}
+                                {set.rir !== null && set.rir !== undefined && (
+                                  <span className="ml-1.5 text-[10px] font-semibold text-emerald-400">RIR {set.rir}</span>
+                                )}
+                                {set.rpe !== null && set.rpe !== undefined && (
+                                  <span className="ml-1.5 text-[10px] font-semibold text-indigo-400">RPE {set.rpe}</span>
+                                )}
+                              </div>
                               <div className="text-white font-bold">{set.peso_usado}kg</div>
                               <div className={`text-xs font-bold ${diffColor}`}>{diffText}</div>
                             </div>

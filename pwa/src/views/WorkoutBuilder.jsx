@@ -3,10 +3,14 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../services/api.js';
 import { useModal } from '../components/ModalProvider.jsx';
 
-export default function WorkoutBuilder({ initialData, onClose, onSaveSuccess }) {
+export default function WorkoutBuilder({ initialData, highlightExerciseId, onClose, onSaveSuccess }) {
   const { data: exercisesCatalog = [] } = useQuery({
     queryKey: ['exercises'],
     queryFn: () => api.get("/api/v1/exercises"),
+  });
+  const { data: coachConfig } = useQuery({
+    queryKey: ['coachTrainingConfig'],
+    queryFn: () => api.get("/api/v1/coaches/training-config").catch(() => null),
   });
   const catalogNameById = useMemo(() => {
     const map = new Map();
@@ -27,6 +31,29 @@ export default function WorkoutBuilder({ initialData, onClose, onSaveSuccess }) 
   const [routineName, setRoutineName] = useState(initialData ? initialData.nombre_rutina : 'Mi Nueva Rutina');
   const [frecuenciaSemanal, setFrecuenciaSemanal] = useState(initialData?.frecuencia_semanal || 3);
   
+  const hasAdvancedInInitial = useMemo(() => {
+    if (!initialData?.dias) return false;
+    return initialData.dias.some(d =>
+      (d.ejercicios || []).some(ex =>
+        (ex.series_aproximacion && ex.series_aproximacion > 0) ||
+        !!ex.tipo_intensidad ||
+        !!ex.reps_min ||
+        !!ex.reps_max
+      )
+    );
+  }, [initialData]);
+
+  const [advancedMode, setAdvancedMode] = useState(hasAdvancedInInitial);
+
+  useEffect(() => {
+    if (!hasAdvancedInInitial && coachConfig?.config_entrenamiento) {
+      const cfg = coachConfig.config_entrenamiento;
+      if (cfg.usar_aproximaciones || (cfg.escala_intensidad_default && cfg.escala_intensidad_default !== 'ninguna')) {
+        setAdvancedMode(true);
+      }
+    }
+  }, [coachConfig, hasAdvancedInInitial]);
+
   const initialDays = initialData && initialData.dias ? initialData.dias.map((d, dIdx) => ({
     id: d.id_dia || `dia-${dIdx}`,
     name: d.nombre_dia,
@@ -37,7 +64,13 @@ export default function WorkoutBuilder({ initialData, onClose, onSaveSuccess }) 
       series_esperadas: ex.series_esperadas,
       reps_esperadas: ex.reps_esperadas,
       descanso_segundos: ex.descanso_segundos || 60,
-      nota_entrenador: ex.nota_entrenador || ''
+      nota_entrenador: ex.nota_entrenador || '',
+      series_aproximacion: ex.series_aproximacion || 0,
+      detalle_aproximacion: ex.detalle_aproximacion || '',
+      reps_min: ex.reps_min ?? '',
+      reps_max: ex.reps_max ?? '',
+      tipo_intensidad: ex.tipo_intensidad || '',
+      valor_intensidad_objetivo: ex.valor_intensidad_objetivo ?? ''
     }))
   })) : [
     { id: 'dia-1', name: 'Día 1 (Ej: Piernas)', exercises: [] }
@@ -82,6 +115,8 @@ export default function WorkoutBuilder({ initialData, onClose, onSaveSuccess }) 
   };
 
   const addExerciseToDay = (dayIndex, exerciseFromCatalog) => {
+    const defaultScale = coachConfig?.config_entrenamiento?.escala_intensidad_default;
+    const defaultTipoIntensidad = defaultScale && defaultScale !== 'ninguna' ? defaultScale : '';
     const updated = [...days];
     updated[dayIndex].exercises.push({
       localId: `ex-${Date.now()}`,
@@ -90,7 +125,13 @@ export default function WorkoutBuilder({ initialData, onClose, onSaveSuccess }) 
       series_esperadas: 4,
       reps_esperadas: 10,
       descanso_segundos: 60,
-      nota_entrenador: ''
+      nota_entrenador: '',
+      series_aproximacion: coachConfig?.config_entrenamiento?.usar_aproximaciones ? 2 : 0,
+      detalle_aproximacion: '',
+      reps_min: '',
+      reps_max: '',
+      tipo_intensidad: defaultTipoIntensidad,
+      valor_intensidad_objetivo: defaultTipoIntensidad === 'rir' ? 2 : (defaultTipoIntensidad === 'rpe' ? 8 : '')
     });
     setDays(updated);
   };
@@ -140,6 +181,14 @@ export default function WorkoutBuilder({ initialData, onClose, onSaveSuccess }) 
             reps_esperadas: parseInt(ex.reps_esperadas) || 1,
             descanso_segundos: ex.descanso_segundos ? (parseInt(ex.descanso_segundos) || 0) : null,
             nota_entrenador: ex.nota_entrenador || null,
+            series_aproximacion: parseInt(ex.series_aproximacion) || 0,
+            detalle_aproximacion: ex.detalle_aproximacion?.trim() || null,
+            reps_min: ex.reps_min ? parseInt(ex.reps_min) : null,
+            reps_max: ex.reps_max ? parseInt(ex.reps_max) : null,
+            tipo_intensidad: ex.tipo_intensidad || null,
+            valor_intensidad_objetivo: ex.tipo_intensidad && ex.valor_intensidad_objetivo !== '' && ex.valor_intensidad_objetivo !== null
+              ? parseFloat(ex.valor_intensidad_objetivo)
+              : null,
             orden: exIndex + 1
           }))
         }))
@@ -175,7 +224,20 @@ export default function WorkoutBuilder({ initialData, onClose, onSaveSuccess }) 
             <p className="text-xs text-zinc-400 truncate">Creación de estructura jerárquica inmutable</p>
           </div>
         </div>
-        <div className="flex items-center gap-3 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => setAdvancedMode(v => !v)}
+            className={`px-3 py-2 rounded-xl border text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 shrink-0 ${
+              advancedMode
+                ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-400'
+                : 'bg-zinc-900 border-zinc-700 text-zinc-400 hover:text-zinc-200'
+            }`}
+            title="Activa aproximaciones, rango de reps y RIR/RPE opcionales"
+          >
+            <span className={`w-2 h-2 rounded-full ${advancedMode ? 'bg-emerald-400' : 'bg-zinc-600'}`} />
+            {advancedMode ? 'Modo Pro: ON' : 'Modo Clásico'}
+          </button>
           <input 
             type="text" 
             value={routineName} 
@@ -281,39 +343,132 @@ export default function WorkoutBuilder({ initialData, onClose, onSaveSuccess }) 
                     <p className="text-zinc-600 text-xs">Usa el catálogo lateral para agregar ejercicios aquí.</p>
                   </div>
                 ) : (
-                  day.exercises.map((ex, exIndex) => (
-                    <div key={ex.localId} className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 bg-zinc-900/80 border border-zinc-700/50 rounded-xl relative group">
-                      <div className="flex-1">
-                        <p className="font-bold text-zinc-200 text-sm flex items-center gap-2">
-                          <span className="text-blue-500 opacity-50 font-mono">{exIndex + 1}.</span> {ex.nombre || catalogNameById.get(String(ex.id_ejercicio)) || (exercisesCatalog.length === 0 ? 'Cargando...' : 'Ejercicio')}
-                        </p>
-                      </div>
-                      
-                      <div className="grid grid-cols-3 gap-2 w-full sm:w-auto mt-2 sm:mt-0">
-                        <div className="flex flex-col">
-                          <label className="text-[10px] text-zinc-500 uppercase font-bold mb-1">Series</label>
-                          <input type="number" min="1" value={ex.series_esperadas} onChange={e => updateExercise(dIndex, exIndex, 'series_esperadas', e.target.value)} className="w-full sm:w-16 bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1.5 text-sm text-center text-zinc-200 focus:border-blue-500 outline-none" />
+                  day.exercises.map((ex, exIndex) => {
+                    const isHighlighted = highlightExerciseId && String(ex.id_ejercicio) === String(highlightExerciseId);
+                    return (
+                    <div
+                      key={ex.localId}
+                      className={`flex flex-col gap-3 p-4 rounded-xl relative group border transition-colors ${
+                        isHighlighted
+                          ? 'bg-amber-500/10 border-amber-500/70 shadow-lg shadow-amber-500/10'
+                          : 'bg-zinc-900/80 border-zinc-700/50'
+                      }`}
+                    >
+                      {isHighlighted && (
+                        <div className="text-[11px] font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+                          <span>⚠</span> El alumno reportó molestia en este ejercicio
                         </div>
-                        <div className="flex flex-col">
-                          <label className="text-[10px] text-zinc-500 uppercase font-bold mb-1">Reps</label>
-                          <input type="number" min="1" value={ex.reps_esperadas} onChange={e => updateExercise(dIndex, exIndex, 'reps_esperadas', e.target.value)} className="w-full sm:w-16 bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1.5 text-sm text-center text-zinc-200 focus:border-blue-500 outline-none" />
+                      )}
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                        <div className="flex-1">
+                          <p className="font-bold text-zinc-200 text-sm flex items-center gap-2">
+                            <span className="text-blue-500 opacity-50 font-mono">{exIndex + 1}.</span> {ex.nombre || catalogNameById.get(String(ex.id_ejercicio)) || (exercisesCatalog.length === 0 ? 'Cargando...' : 'Ejercicio')}
+                          </p>
                         </div>
-                        <div className="flex flex-col">
-                          <label className="text-[10px] text-zinc-500 uppercase font-bold mb-1 truncate">Descanso (s)</label>
-                          <input type="number" step="15" min="0" value={ex.descanso_segundos} onChange={e => updateExercise(dIndex, exIndex, 'descanso_segundos', e.target.value)} className="w-full sm:w-20 bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1.5 text-sm text-center text-zinc-200 focus:border-blue-500 outline-none" />
+                        
+                        <div className="grid grid-cols-3 gap-2 w-full sm:w-auto mt-2 sm:mt-0">
+                          <div className="flex flex-col">
+                            <label className="text-[10px] text-zinc-500 uppercase font-bold mb-1">Series</label>
+                            <input type="number" min="1" value={ex.series_esperadas} onChange={e => updateExercise(dIndex, exIndex, 'series_esperadas', e.target.value)} className="w-full sm:w-16 bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1.5 text-sm text-center text-zinc-200 focus:border-blue-500 outline-none" />
+                          </div>
+                          <div className="flex flex-col">
+                            <label className="text-[10px] text-zinc-500 uppercase font-bold mb-1">Reps</label>
+                            <input type="number" min="1" value={ex.reps_esperadas} onChange={e => updateExercise(dIndex, exIndex, 'reps_esperadas', e.target.value)} className="w-full sm:w-16 bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1.5 text-sm text-center text-zinc-200 focus:border-blue-500 outline-none" />
+                          </div>
+                          <div className="flex flex-col">
+                            <label className="text-[10px] text-zinc-500 uppercase font-bold mb-1 truncate">Descanso (s)</label>
+                            <input type="number" step="15" min="0" value={ex.descanso_segundos} onChange={e => updateExercise(dIndex, exIndex, 'descanso_segundos', e.target.value)} className="w-full sm:w-20 bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1.5 text-sm text-center text-zinc-200 focus:border-blue-500 outline-none" />
+                          </div>
                         </div>
+
+                        <div className="w-full mt-3 sm:mt-0 sm:flex-1">
+                          <label className="text-[10px] text-zinc-500 uppercase font-bold mb-1 truncate">Nota de Profe (Opcional)</label>
+                          <input type="text" value={ex.nota_entrenador || ''} onChange={e => updateExercise(dIndex, exIndex, 'nota_entrenador', e.target.value)} placeholder="Ej: Tira con 90kg" className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-zinc-200 focus:border-blue-500 outline-none" />
+                        </div>
+
+                        <button onClick={() => removeExercise(dIndex, exIndex)} className="p-2 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-lg sm:opacity-0 sm:group-hover:opacity-100 transition-opacity self-start sm:self-center">
+                          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                        </button>
                       </div>
 
-                      <div className="w-full mt-3 sm:mt-0 sm:flex-1">
-                        <label className="text-[10px] text-zinc-500 uppercase font-bold mb-1 truncate">Nota de Profe (Opcional)</label>
-                        <input type="text" value={ex.nota_entrenador || ''} onChange={e => updateExercise(dIndex, exIndex, 'nota_entrenador', e.target.value)} placeholder="Ej: Tira con 90kg" className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-zinc-200 focus:border-blue-500 outline-none" />
-                      </div>
-
-                      <button onClick={() => removeExercise(dIndex, exIndex)} className="p-2 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-lg sm:opacity-0 sm:group-hover:opacity-100 transition-opacity self-start sm:self-center">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
-                      </button>
+                      {advancedMode && (
+                        <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 pt-3 border-t border-zinc-800/80">
+                          <div className="flex flex-col">
+                            <label className="text-[10px] text-amber-400/90 uppercase font-bold mb-1">Aprox.</label>
+                            <input
+                              type="number"
+                              min="0"
+                              max="6"
+                              value={ex.series_aproximacion ?? 0}
+                              onChange={e => updateExercise(dIndex, exIndex, 'series_aproximacion', e.target.value)}
+                              className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1.5 text-xs text-center text-amber-300 focus:border-amber-500 outline-none"
+                            />
+                          </div>
+                          <div className="flex flex-col sm:col-span-2">
+                            <label className="text-[10px] text-amber-400/90 uppercase font-bold mb-1">Guía Aprox. (Opcional)</label>
+                            <input
+                              type="text"
+                              value={ex.detalle_aproximacion || ''}
+                              onChange={e => updateExercise(dIndex, exIndex, 'detalle_aproximacion', e.target.value)}
+                              placeholder="Ej: 50%x8, 75%x4"
+                              className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1.5 text-xs text-zinc-200 focus:border-amber-500 outline-none"
+                            />
+                          </div>
+                          <div className="flex flex-col">
+                            <label className="text-[10px] text-emerald-400/90 uppercase font-bold mb-1">Intensidad</label>
+                            <select
+                              value={ex.tipo_intensidad || ''}
+                              onChange={e => updateExercise(dIndex, exIndex, 'tipo_intensidad', e.target.value)}
+                              className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1.5 text-xs text-zinc-200 focus:border-emerald-500 outline-none"
+                            >
+                              <option value="">Clásico</option>
+                              <option value="rir">RIR</option>
+                              <option value="rpe">RPE</option>
+                            </select>
+                          </div>
+                          <div className="flex flex-col">
+                            <label className="text-[10px] text-emerald-400/90 uppercase font-bold mb-1">
+                              {ex.tipo_intensidad === 'rir' ? 'RIR Obj.' : ex.tipo_intensidad === 'rpe' ? 'RPE Obj.' : 'Valor Obj.'}
+                            </label>
+                            <input
+                              type="number"
+                              step="0.5"
+                              min={ex.tipo_intensidad === 'rpe' ? 5 : 0}
+                              max={ex.tipo_intensidad === 'rpe' ? 10 : 6}
+                              disabled={!ex.tipo_intensidad}
+                              value={ex.valor_intensidad_objetivo ?? ''}
+                              onChange={e => updateExercise(dIndex, exIndex, 'valor_intensidad_objetivo', e.target.value)}
+                              placeholder={ex.tipo_intensidad === 'rir' ? '2' : ex.tipo_intensidad === 'rpe' ? '8' : '-'}
+                              className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1.5 text-xs text-center text-emerald-300 disabled:opacity-40 focus:border-emerald-500 outline-none"
+                            />
+                          </div>
+                          <div className="flex flex-col">
+                            <label className="text-[10px] text-zinc-400 uppercase font-bold mb-1">Rango Reps</label>
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="number"
+                                min="1"
+                                placeholder="Min"
+                                value={ex.reps_min ?? ''}
+                                onChange={e => updateExercise(dIndex, exIndex, 'reps_min', e.target.value)}
+                                className="w-1/2 bg-zinc-950 border border-zinc-700 rounded-lg px-1.5 py-1.5 text-xs text-center text-zinc-200 outline-none"
+                              />
+                              <span className="text-zinc-600 text-xs">-</span>
+                              <input
+                                type="number"
+                                min="1"
+                                placeholder="Max"
+                                value={ex.reps_max ?? ''}
+                                onChange={e => updateExercise(dIndex, exIndex, 'reps_max', e.target.value)}
+                                className="w-1/2 bg-zinc-950 border border-zinc-700 rounded-lg px-1.5 py-1.5 text-xs text-center text-zinc-200 outline-none"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  ))
+                  );
+                  })
                 )}
               </div>
             </div>

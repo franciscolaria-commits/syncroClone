@@ -629,7 +629,8 @@ def get_student_stats_for_coach(
         models.EntrenamientoSesion.id_sesion == models.EntrenamientoSetReal.id_sesion
     ).filter(
         models.EntrenamientoSesion.id_alumno == id_alumno,
-        models.EntrenamientoSesion.estado == "completado"
+        models.EntrenamientoSesion.estado == "completado",
+        models.EntrenamientoSetReal.tipo_serie != "aproximacion"
     ).first()
 
     volume = stats_row.volume or 0.0
@@ -1607,4 +1608,133 @@ def reactivate_coach_subscription(
         "message": "¡Tu cuenta ha sido reactivada con éxito! Ya puedes utilizar todas las funcionalidades y tus alumnos vuelven a tener acceso.",
         "suscripcion_cancelada": False
     }
+
+
+@router.get("/training-config")
+def get_training_config(
+    current_user: Usuario = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Obtiene la configuración de entrenamiento (Aproximaciones, RIR/RPE) y visibilidad del entrenador."""
+    if current_user.rol != "entrenador":
+        raise HTTPException(status_code=403, detail="Sólo entrenadores")
+    entrenador = db.query(Entrenador).filter(Entrenador.id_usuario == current_user.id_usuario).first()
+    if not entrenador:
+        raise HTTPException(status_code=404, detail="Entrenador no encontrado")
+
+    default_training = {
+        "usar_aproximaciones": False,
+        "escala_intensidad_default": "ninguna",
+        "mostrar_notas_ejercicio": True,
+    }
+    default_vis = {
+        "mapa_volumen": False,
+        "readiness_vs_carga": False,
+        "detalle_rir_rpe": False,
+        "graficos_evaluaciones": True,
+    }
+    return {
+        "config_entrenamiento": {**default_training, **(entrenador.config_entrenamiento or {})},
+        "config_visibilidad_alumno": {**default_vis, **(entrenador.config_visibilidad_alumno or {})},
+    }
+
+
+@router.put("/training-config")
+def update_training_config(
+    payload: dict,
+    current_user: Usuario = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Actualiza preferencias de entrenamiento del coach."""
+    if current_user.rol != "entrenador":
+        raise HTTPException(status_code=403, detail="Sólo entrenadores")
+    entrenador = db.query(Entrenador).filter(Entrenador.id_usuario == current_user.id_usuario).first()
+    if not entrenador:
+        raise HTTPException(status_code=404, detail="Entrenador no encontrado")
+
+    if "config_entrenamiento" in payload and isinstance(payload["config_entrenamiento"], dict):
+        current = dict(entrenador.config_entrenamiento or {})
+        current.update(payload["config_entrenamiento"])
+        entrenador.config_entrenamiento = current
+
+    if "config_visibilidad_alumno" in payload and isinstance(payload["config_visibilidad_alumno"], dict):
+        current_vis = dict(entrenador.config_visibilidad_alumno or {})
+        current_vis.update(payload["config_visibilidad_alumno"])
+        entrenador.config_visibilidad_alumno = current_vis
+
+    db.commit()
+    db.refresh(entrenador)
+    return {
+        "config_entrenamiento": entrenador.config_entrenamiento or {},
+        "config_visibilidad_alumno": entrenador.config_visibilidad_alumno or {},
+    }
+
+
+@router.get("/discomfort-alerts")
+def get_discomfort_alerts(
+    id_alumno: Optional[str] = None,
+    current_user: Usuario = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Lista alertas de molestias reportadas por alumnos del entrenador pendientes de atención."""
+    if current_user.rol != "entrenador":
+        raise HTTPException(status_code=403, detail="Sólo entrenadores")
+
+    query = (
+        db.query(models.EntrenamientoSesion, models.Alumno, models.Usuario)
+        .join(models.Alumno, models.Alumno.id_usuario == models.EntrenamientoSesion.id_alumno)
+        .join(models.Usuario, models.Usuario.id_usuario == models.Alumno.id_usuario)
+        .filter(
+            models.Alumno.id_entrenador == current_user.id_usuario,
+            models.EntrenamientoSesion.estado == "completado",
+            models.EntrenamientoSesion.reporto_molestia == True,
+            models.EntrenamientoSesion.alerta_molestia_resuelta == False,
+        )
+    )
+    if id_alumno:
+        query = query.filter(models.Alumno.id_usuario == id_alumno)
+
+    rows = query.order_by(models.EntrenamientoSesion.fecha_fin.desc()).limit(25).all()
+
+    alerts = []
+    for sesion, alumno, usuario in rows:
+        alerts.append({
+            "id_sesion": str(sesion.id_sesion),
+            "id_alumno": str(alumno.id_usuario),
+            "alumno_email": usuario.email,
+            "alumno_nombre": usuario.email.split("@")[0],
+            "id_rutina_activa": str(alumno.id_rutina_activa) if alumno.id_rutina_activa else None,
+            "fecha": (sesion.fecha_fin or sesion.fecha_inicio).isoformat(),
+            "srpe": sesion.srpe,
+            "comentario_alumno": sesion.comentario_alumno,
+            "detalle_molestia": sesion.detalle_molestia or {},
+        })
+    return alerts
+
+
+@router.put("/sessions/{id_sesion}/resolve-discomfort")
+def resolve_discomfort_alert(
+    id_sesion: str,
+    current_user: Usuario = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Marca una alerta de molestia como atendida por el entrenador."""
+    if current_user.rol != "entrenador":
+        raise HTTPException(status_code=403, detail="Sólo entrenadores")
+
+    sesion = (
+        db.query(models.EntrenamientoSesion)
+        .join(models.Alumno, models.Alumno.id_usuario == models.EntrenamientoSesion.id_alumno)
+        .filter(
+            models.EntrenamientoSesion.id_sesion == id_sesion,
+            models.Alumno.id_entrenador == current_user.id_usuario,
+        )
+        .first()
+    )
+    if not sesion:
+        raise HTTPException(status_code=404, detail="Sesión no encontrada")
+
+    sesion.alerta_molestia_resuelta = True
+    db.commit()
+    return {"message": "Alerta marcada como atendida", "id_sesion": id_sesion}
 

@@ -5,6 +5,7 @@ import { useModal } from '../components/ModalProvider.jsx';
 import { markDashboardMounted, markBootstrapStart, markBootstrapDone, logBgPrefetch } from '../utils/perfTracker.js';
 import { Menu, X, Copy, Download, ChevronDown, ChevronUp, AlertTriangle, ShieldAlert, Loader2, FileText, ExternalLink, Shield } from "lucide-react";
 import CoachOnboardingTour from '../components/CoachOnboardingTour.jsx';
+import DiscomfortAlertBanner from '../components/DiscomfortAlertBanner.jsx';
 import { DEMO_STUDENT_ID, DEMO_STUDENT_CARD, DEMO_ROUTINE_CARD } from '../utils/onboardingDemoData.js';
 
 const WorkoutBuilder = React.lazy(() => import('./WorkoutBuilder.jsx'));
@@ -103,6 +104,8 @@ export default function CoachDashboard() {
   
   
   const [editingRoutine, setEditingRoutine] = useState(null);
+  const [highlightExerciseId, setHighlightExerciseId] = useState(null);
+  const [resolvingAlertSessionId, setResolvingAlertSessionId] = useState(null);
   
   
   const [loadingAction, setLoadingAction] = useState(null);
@@ -629,6 +632,20 @@ export default function CoachDashboard() {
       )}
 
       <div className="grid grid-cols-1 gap-6">
+        <DiscomfortAlertBanner
+          studentId={selectedStudentId || null}
+          onModifyRoutine={(alert) => {
+            const targetRoutine = routines.find(r => String(r.id_rutina) === String(alert.id_rutina_activa));
+            if (targetRoutine) {
+              setEditingRoutine(targetRoutine);
+              setHighlightExerciseId(alert.detalle_molestia?.ejercicio_id || null);
+              setResolvingAlertSessionId(alert.id_sesion);
+              setIsBuildingRoutine(true);
+            } else {
+              modal.alert("No se encontró la rutina activa del alumno para editar.");
+            }
+          }}
+        />
         {activePanel === 'students' && (
           selectedStudentId ? (
             <div className="flex flex-col gap-4 w-full">
@@ -1444,8 +1461,21 @@ export default function CoachDashboard() {
         <React.Suspense fallback={<ModuleLoader />}>
           <WorkoutBuilder 
             initialData={editingRoutine}
-            onClose={() => { setIsBuildingRoutine(false); setEditingRoutine(null); }} 
-            onSaveSuccess={() => { setIsBuildingRoutine(false); setEditingRoutine(null); queryClient.invalidateQueries({ queryKey: ['routines'] }); }} 
+            highlightExerciseId={highlightExerciseId}
+            onClose={() => { setIsBuildingRoutine(false); setEditingRoutine(null); setHighlightExerciseId(null); setResolvingAlertSessionId(null); }} 
+            onSaveSuccess={async () => {
+              if (resolvingAlertSessionId) {
+                try {
+                  await api.put(`/api/v1/coaches/sessions/${resolvingAlertSessionId}/resolve-discomfort`, {});
+                  queryClient.invalidateQueries({ queryKey: ['discomfortAlerts'] });
+                } catch (e) { console.error(e); }
+              }
+              setIsBuildingRoutine(false);
+              setEditingRoutine(null);
+              setHighlightExerciseId(null);
+              setResolvingAlertSessionId(null);
+              queryClient.invalidateQueries({ queryKey: ['routines'] });
+            }} 
           />
         </React.Suspense>
       )}

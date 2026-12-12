@@ -59,6 +59,10 @@ class Entrenador(Base):
     # Onboarding / Primer uso guiado
     onboarding_completado    = Column(Boolean, default=False, server_default='false', nullable=False)
 
+    # Configuración avanzada opcional (Aproximaciones, RIR/RPE, Visibilidad Alumno)
+    config_entrenamiento       = Column(JSON, default=dict, server_default='{}')
+    config_visibilidad_alumno  = Column(JSON, default=dict, server_default='{}')
+
     usuario = relationship("Usuario")
 
 class PagoEntrenador(Base):
@@ -184,6 +188,14 @@ class RutinaEjercicio(Base):
     orden = Column(Integer, nullable=False)
     nota_entrenador = Column(String, nullable=True)
 
+    # Configuración opcional de Aproximaciones, Rango de Reps e Intensidad (RIR/RPE)
+    series_aproximacion = Column(Integer, default=0, server_default='0', nullable=False)
+    detalle_aproximacion = Column(String, nullable=True)
+    reps_min = Column(Integer, nullable=True)
+    reps_max = Column(Integer, nullable=True)
+    tipo_intensidad = Column(String, nullable=True) # None, 'rir', 'rpe'
+    valor_intensidad_objetivo = Column(Float, nullable=True)
+
     ejercicio = relationship("Ejercicio")
     dia = relationship("RutinaDia", overlaps="ejercicios")
 
@@ -196,6 +208,14 @@ class EntrenamientoSesion(Base):
     fecha_fin = Column(DateTime, nullable=True)
     estado = Column(String, nullable=False) # 'completado', 'incompleto'
 
+    # Feedback Post-Entreno y Alertas de Molestia
+    srpe = Column(Integer, nullable=True)
+    comentario_alumno = Column(String, nullable=True)
+    reporto_molestia = Column(Boolean, default=False, server_default='false', nullable=False)
+    detalle_molestia = Column(JSON, nullable=True)
+    alerta_molestia_resuelta = Column(Boolean, default=False, server_default='false', nullable=False)
+    notas_ejercicios = Column(JSON, default=dict, server_default='{}')
+
     sets = relationship("EntrenamientoSetReal", cascade="all, delete-orphan", backref="sesion")
 
 class EntrenamientoSetReal(Base):
@@ -205,7 +225,11 @@ class EntrenamientoSetReal(Base):
     id_rutina_ejercicio = Column(UUID(as_uuid=True), ForeignKey("rutinas_ejercicios.id_rutina_ejercicio"), nullable=False, index=True)
     peso_usado = Column(Float, nullable=False)
     reps_logradas = Column(Integer, nullable=False)
-    rpe = Column(Integer, nullable=True)
+    rpe = Column(Float, nullable=True)
+    rir = Column(Float, nullable=True)
+    tipo_serie = Column(String, default="efectiva", server_default="efectiva", nullable=False) # 'aproximacion' | 'efectiva'
+    orden_serie = Column(Integer, nullable=True)
+    nota_alumno = Column(String, nullable=True)
 
     rutina_ejercicio = relationship("RutinaEjercicio")
 

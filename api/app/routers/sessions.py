@@ -82,15 +82,27 @@ def complete_session(
         peso_corporal = alumno.peso_corporal_actual or 70.0 # fallback
 
         for set_real in data.sets:
+            tipo_serie = (set_real.tipo_serie or "efectiva").lower()
+            if tipo_serie not in ("aproximacion", "efectiva"):
+                tipo_serie = "efectiva"
+
             new_set = models.EntrenamientoSetReal(
                 id_set=uuid4(),
                 id_sesion=sesion.id_sesion,
                 id_rutina_ejercicio=set_real.id_rutina_ejercicio,
                 peso_usado=set_real.peso_usado,
                 reps_logradas=set_real.reps_logradas,
-                rpe=set_real.rpe
+                rpe=set_real.rpe,
+                rir=set_real.rir,
+                tipo_serie=tipo_serie,
+                orden_serie=set_real.orden_serie,
+                nota_alumno=set_real.nota_alumno
             )
             db.add(new_set)
+
+            # Las series de aproximación NO participan en el cálculo de e1RM, PRs ni Ligas
+            if tipo_serie == "aproximacion":
+                continue
 
             # Buscar a qué ejercicio pertenece
             rut_ej = db.query(models.RutinaEjercicio).filter(models.RutinaEjercicio.id_rutina_ejercicio == set_real.id_rutina_ejercicio).first()
@@ -195,6 +207,12 @@ def complete_session(
 
         sesion.estado = "completado"
         sesion.fecha_fin = data.fecha_fin
+        sesion.srpe = data.srpe
+        sesion.comentario_alumno = data.comentario_alumno
+        sesion.reporto_molestia = bool(data.reporto_molestia)
+        sesion.detalle_molestia = data.detalle_molestia
+        sesion.alerta_molestia_resuelta = False if data.reporto_molestia else True
+        sesion.notas_ejercicios = data.notas_ejercicios or {}
         
         # Gym mode: descontar clase si corresponde (Máximo 1 vez por día, unificado con AsistenciaQR)
         if alumno.tipo_membresia == "por_clases":

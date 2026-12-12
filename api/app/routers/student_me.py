@@ -68,6 +68,49 @@ def update_my_profile(
     db.refresh(alumno)
     return alumno
 
+
+@router.get("/me/last-performance")
+def get_my_last_performance(
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(get_current_user)
+):
+    """Devuelve la última serie efectiva registrada por el alumno para cada ejercicio."""
+    if current_user.rol != "alumno":
+        raise HTTPException(status_code=403, detail="Sólo alumnos")
+
+    rows = (
+        db.query(
+            models.RutinaEjercicio.id_ejercicio,
+            models.EntrenamientoSetReal.peso_usado,
+            models.EntrenamientoSetReal.reps_logradas,
+            models.EntrenamientoSetReal.rir,
+            models.EntrenamientoSetReal.rpe,
+            models.EntrenamientoSesion.fecha_fin,
+        )
+        .join(models.EntrenamientoSesion, models.EntrenamientoSesion.id_sesion == models.EntrenamientoSetReal.id_sesion)
+        .join(models.RutinaEjercicio, models.RutinaEjercicio.id_rutina_ejercicio == models.EntrenamientoSetReal.id_rutina_ejercicio)
+        .filter(
+            models.EntrenamientoSesion.id_alumno == current_user.id_usuario,
+            models.EntrenamientoSesion.estado == "completado",
+            models.EntrenamientoSetReal.tipo_serie != "aproximacion",
+        )
+        .order_by(models.EntrenamientoSesion.fecha_fin.desc(), models.EntrenamientoSetReal.peso_usado.desc())
+        .all()
+    )
+
+    result = {}
+    for row in rows:
+        ex_id = str(row.id_ejercicio)
+        if ex_id not in result:
+            result[ex_id] = {
+                "peso_usado": row.peso_usado,
+                "reps_logradas": row.reps_logradas,
+                "rir": row.rir,
+                "rpe": row.rpe,
+                "fecha": row.fecha_fin.isoformat() if row.fecha_fin else None,
+            }
+    return result
+
 @router.put("/me/password")
 def change_my_password(
     password_data: schemas.PasswordChangeRequest,
@@ -217,7 +260,8 @@ def get_my_stats(db: Session = Depends(get_db), current_user: models.Usuario = D
         func.sum(models.EntrenamientoSetReal.reps_logradas).label("reps")
     ).join(models.EntrenamientoSesion, models.EntrenamientoSesion.id_sesion == models.EntrenamientoSetReal.id_sesion).filter(
         models.EntrenamientoSesion.id_alumno == current_user.id_usuario,
-        models.EntrenamientoSesion.estado == "completado"
+        models.EntrenamientoSesion.estado == "completado",
+        models.EntrenamientoSetReal.tipo_serie != "aproximacion"
     ).first()
 
     volume = stats.volume or 0.0
@@ -672,3 +716,46 @@ def update_my_membership(data: schemas.MembershipUpdate, db: Session = Depends(g
     db.commit()
     db.refresh(alumno)
     return alumno
+
+
+@router.get("/me/last-performance")
+def get_my_last_performance(
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(get_current_user)
+):
+    """Devuelve la última serie efectiva registrada por el alumno para cada ejercicio."""
+    if current_user.rol != "alumno":
+        raise HTTPException(status_code=403, detail="Sólo alumnos")
+
+    rows = (
+        db.query(
+            models.RutinaEjercicio.id_ejercicio,
+            models.EntrenamientoSetReal.peso_usado,
+            models.EntrenamientoSetReal.reps_logradas,
+            models.EntrenamientoSetReal.rir,
+            models.EntrenamientoSetReal.rpe,
+            models.EntrenamientoSesion.fecha_fin,
+        )
+        .join(models.EntrenamientoSesion, models.EntrenamientoSesion.id_sesion == models.EntrenamientoSetReal.id_sesion)
+        .join(models.RutinaEjercicio, models.RutinaEjercicio.id_rutina_ejercicio == models.EntrenamientoSetReal.id_rutina_ejercicio)
+        .filter(
+            models.EntrenamientoSesion.id_alumno == current_user.id_usuario,
+            models.EntrenamientoSesion.estado == "completado",
+            models.EntrenamientoSetReal.tipo_serie != "aproximacion",
+        )
+        .order_by(models.EntrenamientoSesion.fecha_fin.desc(), models.EntrenamientoSetReal.peso_usado.desc())
+        .all()
+    )
+
+    result = {}
+    for row in rows:
+        ex_id = str(row.id_ejercicio)
+        if ex_id not in result:
+            result[ex_id] = {
+                "peso_usado": row.peso_usado,
+                "reps_logradas": row.reps_logradas,
+                "rir": row.rir,
+                "rpe": row.rpe,
+                "fecha": row.fecha_fin.isoformat() if row.fecha_fin else None,
+            }
+    return result

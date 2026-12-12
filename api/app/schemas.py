@@ -76,6 +76,8 @@ class EntrenadorBase(BaseModel):
     gym_monto_clases: Optional[float] = None
     gym_paquetes_clases: Optional[List[Any]] = None
     onboarding_completado: Optional[bool] = False
+    config_entrenamiento: Optional[dict] = None
+    config_visibilidad_alumno: Optional[dict] = None
 
 class EntrenadorUpdate(EntrenadorBase):
     pass
@@ -250,6 +252,12 @@ class RutinaEjercicioCreate(BaseModel):
     descanso_segundos: Optional[int] = None
     orden: int
     nota_entrenador: Optional[str] = None
+    series_aproximacion: Optional[int] = 0
+    detalle_aproximacion: Optional[str] = None
+    reps_min: Optional[int] = None
+    reps_max: Optional[int] = None
+    tipo_intensidad: Optional[str] = None
+    valor_intensidad_objetivo: Optional[float] = None
 
 class RutinaDiaCreate(BaseModel):
     nombre_dia: str
@@ -269,6 +277,12 @@ class RutinaEjercicioOut(BaseModel):
     descanso_segundos: Optional[int] = None
     orden: int
     nota_entrenador: Optional[str] = None
+    series_aproximacion: int = 0
+    detalle_aproximacion: Optional[str] = None
+    reps_min: Optional[int] = None
+    reps_max: Optional[int] = None
+    tipo_intensidad: Optional[str] = None
+    valor_intensidad_objetivo: Optional[float] = None
     ejercicio: Optional[EjercicioOut] = None
 
     class Config:
@@ -312,6 +326,12 @@ class RutinaEjercicioListOut(BaseModel):
     descanso_segundos: Optional[int] = None
     orden: int
     nota_entrenador: Optional[str] = None
+    series_aproximacion: int = 0
+    detalle_aproximacion: Optional[str] = None
+    reps_min: Optional[int] = None
+    reps_max: Optional[int] = None
+    tipo_intensidad: Optional[str] = None
+    valor_intensidad_objetivo: Optional[float] = None
     ejercicio: Optional[EjercicioResumenOut] = None
 
     class Config:
@@ -356,7 +376,11 @@ class EntrenamientoSetRealCreate(BaseModel):
     id_rutina_ejercicio: UUID
     peso_usado: float
     reps_logradas: int
-    rpe: Optional[int] = None
+    rpe: Optional[float] = None
+    rir: Optional[float] = None
+    tipo_serie: Optional[str] = "efectiva"
+    orden_serie: Optional[int] = None
+    nota_alumno: Optional[str] = None
 
 class EntrenamientoSesionStart(BaseModel):
     id_rutina: UUID
@@ -369,13 +393,22 @@ class EntrenamientoSesionStartOut(BaseModel):
 class EntrenamientoSesionComplete(BaseModel):
     fecha_fin: datetime
     sets: List[EntrenamientoSetRealCreate]
+    srpe: Optional[int] = None
+    comentario_alumno: Optional[str] = None
+    reporto_molestia: Optional[bool] = False
+    detalle_molestia: Optional[dict] = None
+    notas_ejercicios: Optional[dict] = None
 
 class EntrenamientoSetRealOut(BaseModel):
     id_set: UUID
     id_rutina_ejercicio: UUID
     peso_usado: float
     reps_logradas: int
-    rpe: Optional[int] = None
+    rpe: Optional[float] = None
+    rir: Optional[float] = None
+    tipo_serie: Optional[str] = "efectiva"
+    orden_serie: Optional[int] = None
+    nota_alumno: Optional[str] = None
     rutina_ejercicio: Optional[RutinaEjercicioOut] = None
 
     class Config:
@@ -389,6 +422,12 @@ class EntrenamientoSesionOut(BaseModel):
     fecha_fin: Optional[datetime] = None
     estado: str
     nombre_dia: Optional[str] = None
+    srpe: Optional[int] = None
+    comentario_alumno: Optional[str] = None
+    reporto_molestia: bool = False
+    detalle_molestia: Optional[dict] = None
+    alerta_molestia_resuelta: bool = False
+    notas_ejercicios: Optional[dict] = None
     sets: List[EntrenamientoSetRealOut] = []
     nuevos_prs: List[str] = []
 

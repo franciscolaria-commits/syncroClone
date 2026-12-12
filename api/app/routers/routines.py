@@ -69,7 +69,13 @@ def create_routine(
                     reps_esperadas=ej_data.reps_esperadas,
                     descanso_segundos=ej_data.descanso_segundos,
                     orden=ej_data.orden,
-                    nota_entrenador=ej_data.nota_entrenador
+                    nota_entrenador=ej_data.nota_entrenador,
+                    series_aproximacion=ej_data.series_aproximacion or 0,
+                    detalle_aproximacion=ej_data.detalle_aproximacion,
+                    reps_min=ej_data.reps_min,
+                    reps_max=ej_data.reps_max,
+                    tipo_intensidad=ej_data.tipo_intensidad,
+                    valor_intensidad_objetivo=ej_data.valor_intensidad_objetivo
                 ))
                 
         # Batch insert for days and exercises
@@ -160,7 +166,13 @@ def update_routine(
                     reps_esperadas=ej_data.reps_esperadas,
                     descanso_segundos=ej_data.descanso_segundos,
                     orden=ej_data.orden,
-                    nota_entrenador=ej_data.nota_entrenador
+                    nota_entrenador=ej_data.nota_entrenador,
+                    series_aproximacion=ej_data.series_aproximacion or 0,
+                    detalle_aproximacion=ej_data.detalle_aproximacion,
+                    reps_min=ej_data.reps_min,
+                    reps_max=ej_data.reps_max,
+                    tipo_intensidad=ej_data.tipo_intensidad,
+                    valor_intensidad_objetivo=ej_data.valor_intensidad_objetivo
                 ))
         
         if dias_a_insertar:
