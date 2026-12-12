@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Activity } from 'lucide-react';
 import { api } from '../services/api.js';
+import ExtraQuestionInput from './ExtraQuestionInput.jsx';
 
 const BODY_ZONES = ['Hombro', 'Espalda baja', 'Rodilla', 'Cuello', 'Muñeca', 'Cadera', 'Tobillo', 'Otro'];
 
@@ -147,15 +148,13 @@ export default function PreWorkoutCheckinModal({ config, onProceed, onCancel }) 
           )}
 
           {extras.map(q => (
-            <div key={q.id}>
-              <label className="text-xs font-bold text-zinc-300 block mb-1">{q.label}</label>
-              <input
-                type="text"
-                value={respuestasExtra[q.id] || ''}
-                onChange={(e) => setRespuestasExtra(prev => ({ ...prev, [q.id]: e.target.value }))}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white outline-none"
-              />
-            </div>
+            <ExtraQuestionInput
+              key={q.id}
+              question={q}
+              value={respuestasExtra[q.id]}
+              onChange={(v) => setRespuestasExtra(prev => ({ ...prev, [q.id]: v }))}
+              accent="emerald"
+            />
           ))}
 
           {config?.permitir_texto_libre !== false && (

@@ -356,6 +356,7 @@ export default function AssessmentConfigPanel() {
                         <option value="texto_libre">Texto libre</option>
                         <option value="escala_1_5">Escala 1-5</option>
                         <option value="si_no">Sí / No</option>
+                        <option value="opcion_multiple">Opción múltiple</option>
                       </select>
                       <button
                         type="button"
@@ -365,6 +366,15 @@ export default function AssessmentConfigPanel() {
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
+                    {q.tipo === 'opcion_multiple' && (
+                      <input
+                        type="text"
+                        value={q.opciones || ''}
+                        onChange={(e) => updateExtraQuestion('checkin', idx, 'opciones', e.target.value)}
+                        placeholder="Opciones separadas por coma (ej: Mañana, Tarde, Noche)"
+                        className="bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-[11px] text-zinc-300 outline-none"
+                      />
+                    )}
                   </div>
                 ))}
               </div>

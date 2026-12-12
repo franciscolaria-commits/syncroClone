@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { X, ClipboardCheck } from 'lucide-react';
 import { api } from '../services/api.js';
 import { useModal } from './ModalProvider.jsx';
+import ExtraQuestionInput from './ExtraQuestionInput.jsx';
 
 export default function AnamnesisModal({ config, onClose, onSaved }) {
   const queryClient = useQueryClient();
@@ -160,63 +161,18 @@ export default function AnamnesisModal({ config, onClose, onSaved }) {
             </div>
           )}
 
-          {extras.map(q => {
-            const val = form.respuestas_personalizadas?.[q.id] ?? '';
-            const setVal = (v) => setForm(prev => ({
-              ...prev,
-              respuestas_personalizadas: { ...prev.respuestas_personalizadas, [q.id]: v },
-            }));
-            return (
-              <div key={q.id}>
-                <label className="text-xs font-bold text-zinc-300 block mb-1">{q.label}</label>
-                {q.tipo === 'escala_1_5' ? (
-                  <div className="flex gap-2">
-                    {[1, 2, 3, 4, 5].map(n => (
-                      <button
-                        key={n}
-                        type="button"
-                        onClick={() => setVal(n)}
-                        className={`flex-1 py-2 rounded-lg text-xs font-black border ${val === n ? 'bg-blue-600 text-white border-blue-500' : 'bg-zinc-950 text-zinc-400 border-zinc-800'}`}
-                      >
-                        {n}
-                      </button>
-                    ))}
-                  </div>
-                ) : q.tipo === 'si_no' ? (
-                  <div className="flex gap-2">
-                    {['Sí', 'No'].map(opt => (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() => setVal(opt)}
-                        className={`flex-1 py-2 rounded-lg text-xs font-bold border ${val === opt ? 'bg-blue-600 text-white border-blue-500' : 'bg-zinc-950 text-zinc-400 border-zinc-800'}`}
-                      >
-                        {opt}
-                      </button>
-                    ))}
-                  </div>
-                ) : q.tipo === 'opcion_multiple' ? (
-                  <select
-                    value={val}
-                    onChange={(e) => setVal(e.target.value)}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
-                  >
-                    <option value="">Seleccionar...</option>
-                    {(q.opciones || '').split(',').map(o => o.trim()).filter(Boolean).map(opt => (
-                      <option key={opt} value={opt}>{opt}</option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    type="text"
-                    value={val}
-                    onChange={(e) => setVal(e.target.value)}
-                    className="w-full bg-zinc-950 border border-zinc-800 focus:border-blue-500 rounded-xl px-3 py-2 text-sm text-white outline-none"
-                  />
-                )}
-              </div>
-            );
-          })}
+          {extras.map(q => (
+            <ExtraQuestionInput
+              key={q.id}
+              question={q}
+              value={form.respuestas_personalizadas?.[q.id]}
+              onChange={(v) => setForm(prev => ({
+                ...prev,
+                respuestas_personalizadas: { ...prev.respuestas_personalizadas, [q.id]: v },
+              }))}
+              accent="blue"
+            />
+          ))}
 
           {campos.comentario_libre?.activo !== false && (
             <div>
