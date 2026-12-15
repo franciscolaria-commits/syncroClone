@@ -4,13 +4,18 @@ from datetime import date, datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status, File, UploadFile
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
-from typing import List
+from typing import List, Optional
 
 from app import models, schemas
 from app.database import get_db
 from app.models import Usuario, Entrenador, Invitacion
 from app.schemas import EntrenadorOut, EntrenadorUpdate, InvitacionOut, InvitacionCreate, CoachBootstrapOut
-from app.utils.auth import get_current_user, get_current_coach_allow_cancelled
+from app.utils.auth import (
+    get_current_user,
+    get_current_coach_allow_cancelled,
+    verificar_password,
+    generar_hash_password,
+)
 from app.services.r2 import upload_file_to_r2
 
 router = APIRouter(
@@ -247,6 +252,38 @@ async def upload_coach_profile_image(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Ocurrió un error interno en el servidor."
         )
+
+
+@router.put("/profile/password")
+def change_coach_password(
+    password_data: schemas.PasswordChangeRequest,
+    current_user: Usuario = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Permite al entrenador autenticado cambiar su contraseña verificando su contraseña actual.
+    """
+    if current_user.rol != "entrenador":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acceso exclusivo para entrenadores."
+        )
+
+    if not verificar_password(password_data.current_password, current_user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La contraseña actual no es correcta."
+        )
+
+    if password_data.current_password == password_data.new_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La nueva contraseña debe ser diferente a la contraseña actual."
+        )
+
+    current_user.password_hash = generar_hash_password(password_data.new_password)
+    db.commit()
+    return {"message": "Contraseña actualizada exitosamente"}
 
 @router.post("/invitations", response_model=InvitacionOut, status_code=status.HTTP_201_CREATED)
 def create_invitation(

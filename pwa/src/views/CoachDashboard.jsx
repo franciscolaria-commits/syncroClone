@@ -3,11 +3,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, logout } from '../services/api.js';
 import { useModal } from '../components/ModalProvider.jsx';
 import { markDashboardMounted, markBootstrapStart, markBootstrapDone, logBgPrefetch } from '../utils/perfTracker.js';
-import { Menu, X, Copy, Download, ChevronDown, ChevronUp, AlertTriangle, ShieldAlert, Loader2, FileText, ExternalLink, Shield, User, DollarSign, Dumbbell, Sliders } from "lucide-react";
+import { Menu, X, Copy, Download, ChevronDown, ChevronUp, AlertTriangle, ShieldAlert, Loader2, FileText, ExternalLink, Shield, User, DollarSign, Dumbbell, Sliders, Lock } from "lucide-react";
 import CoachOnboardingTour from '../components/CoachOnboardingTour.jsx';
 import DiscomfortAlertBanner from '../components/DiscomfortAlertBanner.jsx';
 import { DEMO_STUDENT_ID, DEMO_STUDENT_CARD, DEMO_ROUTINE_CARD } from '../utils/onboardingDemoData.js';
 import ErrorBoundary from '../components/ErrorBoundary.jsx';
+import CoachSecurityPanel from '../components/CoachSecurityPanel.jsx';
 
 const WorkoutBuilder = React.lazy(() => import('./WorkoutBuilder.jsx'));
 const StudentProgress = React.lazy(() => import('./StudentProgress.jsx'));
@@ -1250,6 +1251,7 @@ export default function CoachDashboard() {
                   <option value="finance">💰 Cobros y Reglas de Alumnos</option>
                   <option value="gym">🏋️ Modo Gimnasio</option>
                   <option value="assessments">📋 Valoraciones, RIR/RPE y Visibilidad</option>
+                  <option value="security">🔐 Seguridad y Contraseña</option>
                   <option value="account">⚖️ Términos, Privacidad y Cuenta</option>
                 </select>
               </div>
@@ -1483,7 +1485,26 @@ export default function CoachDashboard() {
               )}
             </div>
 
-            {/* ACORDEÓN 5: TÉRMINOS, PRIVACIDAD Y CUENTA */}
+            {/* ACORDEÓN 5: SEGURIDAD Y CONTRASEÑA */}
+            <div className="border border-zinc-800 rounded-xl bg-zinc-900/40 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setProfileSection(profileSection === 'security' ? null : 'security')}
+                className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-zinc-800/40 transition-colors"
+              >
+                <span className="flex items-center gap-2.5 text-sm font-bold text-zinc-100">
+                  <Lock className="w-4 h-4 text-blue-400" /> Seguridad y Contraseña
+                </span>
+                {profileSection === 'security' ? <ChevronUp className="w-4 h-4 text-zinc-400" /> : <ChevronDown className="w-4 h-4 text-zinc-400" />}
+              </button>
+              {profileSection === 'security' && (
+                <div className="p-4 pt-2 border-t border-zinc-800/70">
+                  <CoachSecurityPanel />
+                </div>
+              )}
+            </div>
+
+            {/* ACORDEÓN 6: TÉRMINOS, PRIVACIDAD Y CUENTA */}
             <div className="border border-zinc-800 rounded-xl bg-zinc-900/40 overflow-hidden">
               <button
                 type="button"
