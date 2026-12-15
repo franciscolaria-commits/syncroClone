@@ -96,6 +96,19 @@ export const DEMO_HISTORY = [];
 
 export const DEMO_PHYSICAL_EVALS = [
   {
+    id_evaluacion: 'demo-eval-0',
+    id_alumno: DEMO_STUDENT_ID,
+    fecha: new Date(Date.now() - 40 * 86400000).toISOString(),
+    rm_sentadilla: 105,
+    rm_banco: 82.5,
+    rm_peso_muerto: 130,
+    cmj_cm: 36.0,
+    cooper_m: 2500,
+    plancha_s: 100,
+    observaciones: 'Evaluación base inicial.',
+    visible_para_entrenador: true,
+  },
+  {
     id_evaluacion: 'demo-eval-1',
     id_alumno: DEMO_STUDENT_ID,
     fecha: new Date(Date.now() - 10 * 86400000).toISOString(),
@@ -112,6 +125,18 @@ export const DEMO_PHYSICAL_EVALS = [
 
 export const DEMO_BODY_COMPS = [
   {
+    id_composicion: 'demo-body-0',
+    id_alumno: DEMO_STUDENT_ID,
+    fecha: new Date(Date.now() - 40 * 86400000).toISOString(),
+    peso: 79.5,
+    porcentaje_grasa: 15.8,
+    porcentaje_musculo: 43.2,
+    bmi: 24.5,
+    perimetro_cintura: 82,
+    perimetro_brazo_d: 36.8,
+    visible_para_entrenador: true,
+  },
+  {
     id_composicion: 'demo-body-1',
     id_alumno: DEMO_STUDENT_ID,
     fecha: new Date(Date.now() - 10 * 86400000).toISOString(),
@@ -124,6 +149,79 @@ export const DEMO_BODY_COMPS = [
     visible_para_entrenador: true,
   },
 ];
+
+export const DEMO_ANAMNESIS = {
+  id_anamnesis: 'demo-anamnesis-1',
+  id_alumno: DEMO_STUDENT_ID,
+  fecha_creacion: new Date(Date.now() - 45 * 86400000).toISOString(),
+  fecha_actualizacion: new Date(Date.now() - 45 * 86400000).toISOString(),
+  objetivo_principal: 'Ganar fuerza e hipertrofia manteniendo buena movilidad.',
+  experiencia_previa: '1 año y medio en gimnasio comercial.',
+  dias_disponibles: 4,
+  lesiones_o_molestias: 'Leve molestia en hombro derecho en press inclinado con barra.',
+  habitos_sueno_estres: 'Duermo 7hs diarias, trabajo de oficina con estrés moderado.',
+  comentario_libre: 'Prefiero entrenar a la tarde y me motiva ver mi progreso semanal.',
+  respuestas_personalizadas: {},
+};
+
+export const DEMO_ANALYTICS = {
+  range: '30d',
+  visibilidad_alumno: {
+    mapa_volumen: true,
+    readiness_vs_carga: true,
+    detalle_rir_rpe: true,
+    graficos_evaluaciones: true,
+  },
+  kpis: {
+    volumen_efectivo_kg: { valor: 18450, delta_pct: 12.4 },
+    series_efectivas: { valor: 142, delta_pct: 8.2 },
+    sesiones_completadas: { valor: 11, delta_pct: 10.0 },
+    adherencia_pct: { valor: 92, delta_pct: 5.5 },
+    racha_semanas: { valor: 4, delta_pct: null },
+    prs_periodo: { valor: 3, delta_pct: null },
+    rir_promedio: { valor: 2.1, delta_pct: -4.5 },
+    rpe_promedio: { valor: 7.9, delta_pct: 2.6 },
+    readiness_promedio: { valor: 84, delta_pct: 6.3 },
+  },
+  ejercicios_detalle: {
+    'Sentadilla Libre': [
+      { fecha: 'Sem 1', max_e1rm: 105, max_e1rm_ajustado: 112, max_peso: 90, volumen_efectivo: 2800, rir_real: 2.5, rir_objetivo: 2, rpe_real: 7.5, rpe_objetivo: 8 },
+      { fecha: 'Sem 2', max_e1rm: 110, max_e1rm_ajustado: 116, max_peso: 95, volumen_efectivo: 3100, rir_real: 2.0, rir_objetivo: 2, rpe_real: 8.0, rpe_objetivo: 8 },
+      { fecha: 'Sem 3', max_e1rm: 115, max_e1rm_ajustado: 122, max_peso: 100, volumen_efectivo: 3350, rir_real: 2.0, rir_objetivo: 2, rpe_real: 8.0, rpe_objetivo: 8 },
+      { fecha: 'Sem 4', max_e1rm: 120, max_e1rm_ajustado: 126, max_peso: 105, volumen_efectivo: 3600, rir_real: 1.5, rir_objetivo: 2, rpe_real: 8.5, rpe_objetivo: 8 },
+    ],
+    'Press de Banca': [
+      { fecha: 'Sem 1', max_e1rm: 82, max_e1rm_ajustado: 88, max_peso: 70, volumen_efectivo: 2100, rir_real: 2.0, rir_objetivo: 2, rpe_real: 8.0, rpe_objetivo: 8 },
+      { fecha: 'Sem 2', max_e1rm: 86, max_e1rm_ajustado: 91, max_peso: 75, volumen_efectivo: 2250, rir_real: 2.0, rir_objetivo: 2, rpe_real: 8.0, rpe_objetivo: 8 },
+      { fecha: 'Sem 3', max_e1rm: 90, max_e1rm_ajustado: 95, max_peso: 77.5, volumen_efectivo: 2400, rir_real: 1.5, rir_objetivo: 2, rpe_real: 8.5, rpe_objetivo: 8 },
+      { fecha: 'Sem 4', max_e1rm: 92.5, max_e1rm_ajustado: 98, max_peso: 80, volumen_efectivo: 2550, rir_real: 2.0, rir_objetivo: 2, rpe_real: 8.0, rpe_objetivo: 8 },
+    ],
+  },
+  volumen_por_musculo: [
+    { grupo: 'Piernas', series_totales: 56, series_semanales: 14.0, volumen_kg: 7200 },
+    { grupo: 'Pecho', series_totales: 48, series_semanales: 12.0, volumen_kg: 4300 },
+    { grupo: 'Espalda', series_totales: 52, series_semanales: 13.0, volumen_kg: 4950 },
+    { grupo: 'Hombros', series_totales: 36, series_semanales: 9.0, volumen_kg: 1950 },
+    { grupo: 'Brazos', series_totales: 32, series_semanales: 8.0, volumen_kg: 1600 },
+  ],
+  bienestar_vs_carga: [
+    { fecha: 'Sem 1', readiness: 78, volumen_kg: 4100, srpe: 7 },
+    { fecha: 'Sem 2', readiness: 82, volumen_kg: 4450, srpe: 8 },
+    { fecha: 'Sem 3', readiness: 88, volumen_kg: 4800, srpe: 8 },
+    { fecha: 'Sem 4', readiness: 86, volumen_kg: 5100, srpe: 8 },
+  ],
+  timeline_feedback: [
+    { fecha: new Date(Date.now() - 2 * 86400000).toISOString(), tipo: 'post_entreno', srpe: 8, tiene_molestia: false, texto: 'Muy buenas sensaciones en sentadilla, me sentí súper firme.' },
+    { fecha: new Date(Date.now() - 4 * 86400000).toISOString(), tipo: 'pre_checkin', readiness: 85, tiene_molestia: false, texto: 'Dormí 8hs, con mucha energía para entrenar hoy.' },
+  ],
+  evaluaciones_tendencias: {
+    corporal: [
+      { fecha: 'Hace 40d', peso: 79.5, porcentaje_grasa: 15.8, porcentaje_musculo: 43.2 },
+      { fecha: 'Hace 10d', peso: 78.2, porcentaje_grasa: 14.2, porcentaje_musculo: 44.5 },
+    ],
+    fisica: [],
+  },
+};
 
 export const DEMO_FINANCE_SUMMARY = {
   ingreso_real_mes: 150000,

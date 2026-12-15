@@ -17,6 +17,8 @@ import {
   DEMO_PROGRESS_CHART,
   DEMO_ATTENDANCE,
   DEMO_HISTORY,
+  DEMO_ANALYTICS,
+  DEMO_ANAMNESIS,
 } from '../utils/onboardingDemoData.js';
 
 // Helper para obtener estilo visual según el nivel
@@ -88,14 +90,13 @@ export default function StudentProgress({ studentId, forcedTab }) {
 
   const { data: studentAnamnesis } = useQuery({
     queryKey: ['coachStudentAnamnesis', studentId],
-    queryFn: () => api.get(`/api/v1/coaches/students/${studentId}/anamnesis`).catch(() => null),
-    enabled: !!studentId && !isDemo,
+    queryFn: () => isDemo ? DEMO_ANAMNESIS : api.get(`/api/v1/coaches/students/${studentId}/anamnesis`).catch(() => null),
+    enabled: !!studentId,
   });
 
   const { data: analyticsData } = useQuery({
     queryKey: ['studentAnalytics', studentId || 'me', range],
-    queryFn: () => api.get(studentId ? `/api/v1/coaches/students/${studentId}/analytics?range=${range}` : `/api/v1/students/me/analytics?range=${range}`).catch(() => null),
-    enabled: !isDemo,
+    queryFn: () => isDemo ? DEMO_ANALYTICS : api.get(studentId ? `/api/v1/coaches/students/${studentId}/analytics?range=${range}` : `/api/v1/students/me/analytics?range=${range}`).catch(() => null),
   });
 
   const detailExercisesMap = analyticsData?.ejercicios_detalle || {};
@@ -163,7 +164,7 @@ export default function StudentProgress({ studentId, forcedTab }) {
         >
           Evaluaciones Físicas
         </button>
-        {studentId && !isDemo && (
+        {studentId && (
           <button 
             onClick={() => setProgressTab('anamnesis')}
             className={`text-xs font-bold uppercase tracking-widest px-4 py-2 rounded transition-colors ${progressTab === 'anamnesis' ? 'bg-zinc-800 text-blue-400' : 'text-zinc-500 hover:text-zinc-300'}`}
@@ -174,7 +175,7 @@ export default function StudentProgress({ studentId, forcedTab }) {
       </div>
       
       {progressTab === 'anamnesis' && studentId ? (
-        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+        <div data-tour="student-anamnesis-panel" className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
           <h3 className="text-xl font-black text-white uppercase tracking-tight mb-4">Ficha Inicial del Alumno (Anamnesis)</h3>
           {!studentAnamnesis ? (
             <p className="text-sm text-zinc-400">El alumno aún no ha completado su ficha inicial.</p>
@@ -230,7 +231,7 @@ export default function StudentProgress({ studentId, forcedTab }) {
       <div data-tour="student-progress-training" className="grid grid-cols-1 lg:grid-cols-12 gap-4 auto-rows-min">
 
       {/* BARRA SUPERIOR DE CONTROL + EXPORTACIÓN PDF */}
-      {!isDemo && (
+      {(
         <div className="lg:col-span-12 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-zinc-900 border border-zinc-800 rounded-2xl p-4">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[11px] font-bold uppercase text-zinc-400 mr-2">Período:</span>

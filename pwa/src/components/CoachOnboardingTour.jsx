@@ -11,7 +11,7 @@ const TOUR_STEPS = [
     icon: Sparkles,
     title: '¡Bienvenido a Syncro!',
     description:
-      'En menos de 2 minutos te mostraremos cómo configurar tu cuenta, invitar a tus alumnos, crear rutinas y controlar tus cobros. En algunos pasos podrás probar los botones reales directamente.',
+      'En menos de 2 minutos te mostraremos cómo configurar tu perfil, personalizar valoraciones, usar RIR/RPE y aproximaciones, ver estadísticas pro y controlar tus cobros.',
     target: null,
     panel: 'students',
     openInvite: false,
@@ -22,11 +22,12 @@ const TOUR_STEPS = [
     id: 'profile-finance',
     module: 'Perfil',
     icon: UserCog,
-    title: '1. Configura tu Perfil y Reglas de Cobro',
+    title: '1. Perfil, Cobros y Reglas Automáticas',
     description:
-      'Aquí defines tu tarifa, si los alumnos nuevos entran Activos o Suspendidos por defecto, y cómo se calculan sus fechas de vencimiento (individual cada 30 días, día fijo para todos o por alumno).',
+      'Tu perfil está organizado en un menú desplegable por secciones. Aquí defines tu tarifa, si los alumnos nuevos entran Activos o Suspendidos, y cómo se calculan sus vencimientos.',
     target: '[data-tour="profile-finance-config"]',
     panel: 'profile',
+    profileSection: 'finance',
     openInvite: false,
     demoStudent: false,
     progressTab: 'training',
@@ -38,9 +39,10 @@ const TOUR_STEPS = [
     icon: Dumbbell,
     title: '2. Modo Entrenador Estándar o Modo Gimnasio',
     description:
-      '¿Trabajas por mensualidad estándar o manejas un gimnasio con pase libre, paquetes de clases y check-in por QR? Puedes cambiar de modo y crear tus paquetes de clases aquí mismo.',
+      '¿Trabajas por mensualidad estándar o manejas un gimnasio con pase libre, paquetes de clases y check-in por QR? Puedes cambiar de modo y crear tus paquetes aquí mismo.',
     target: '[data-tour="profile-gym-mode"]',
     panel: 'profile',
+    profileSection: 'gym',
     openInvite: false,
     demoStudent: false,
     progressTab: 'training',
@@ -48,10 +50,26 @@ const TOUR_STEPS = [
     interactiveHint: 'Puedes hacer clic en Estándar o Gimnasio para ver las opciones.',
   },
   {
+    id: 'profile-assessments',
+    module: 'Perfil',
+    icon: ClipboardList,
+    title: '3. Valoraciones, RIR/RPE y Visibilidad',
+    description:
+      'Configura a tu medida la Anamnesis Inicial y el Check-in Pre-Entreno (Readiness + preguntas extra). Además, define si trabajas clásico o con Aproximaciones/RIR-RPE y qué gráficos ve el alumno.',
+    target: '[data-tour="profile-assessments"]',
+    panel: 'profile',
+    profileSection: 'assessments',
+    openInvite: false,
+    demoStudent: false,
+    progressTab: 'training',
+    placement: 'right',
+    interactiveHint: 'Explora las 3 pestañas: Anamnesis, Check-in Pre-Entreno y RIR/RPE.',
+  },
+  {
     id: 'invite-generate',
     module: 'Alumnos',
     icon: Users,
-    title: '3. Invita a tus Alumnos (¡Manos a la obra!)',
+    title: '4. Invita a tus Alumnos (¡Manos a la obra!)',
     description:
       'Para vincular alumnos necesitas generar tu enlace único. Con él obtendrás tus códigos QR de registro e inicio rápido, un Link Mágico para WhatsApp y vinculación por email.',
     target: '[data-tour="invite-card"]',
@@ -67,9 +85,9 @@ const TOUR_STEPS = [
     id: 'students-list',
     module: 'Alumnos',
     icon: Users,
-    title: '4. Gestiona tu Lista de Alumnos',
+    title: '5. Lista de Alumnos y Alertas de Molestias',
     description:
-      'Aquí verás a todos tus alumnos, su objetivo, rutina activa y etiquetas. Si aún no tienes alumnos, te mostramos uno de ejemplo para que veas cómo acceder a su progreso o suspender/reactivar su acceso.',
+      'Aquí gestionas tus alumnos. Si alguno reporta una molestia o dolor en su Check-in o al cerrar el entreno, aparecerá una alerta automática arriba preguntándote si quieres modificar su rutina al instante.',
     target: '[data-tour="students-list"]',
     panel: 'students',
     openInvite: false,
@@ -82,9 +100,9 @@ const TOUR_STEPS = [
     id: 'student-progress',
     module: 'Progreso',
     icon: ClipboardList,
-    title: '5. Seguimiento Deportivo del Alumno',
+    title: '6. Mega Dashboard de Progreso y PDF',
     description:
-      'Al entrar en "Progreso" de un alumno ves su asistencia semanal, la curva de fuerza estimada (e1RM) vs. peso real levantado y sus medallas de Liga de Fuerza.',
+      'Visualiza KPIs con deltas vs el mes anterior, e1RM ajustado por RIR/RPE, Mapa de Volumen por grupo muscular, Readiness vs Carga, sensaciones del alumno y botón para descargar un Reporte PDF.',
     target: '[data-tour="student-progress-training"]',
     panel: 'students',
     openInvite: false,
@@ -93,12 +111,26 @@ const TOUR_STEPS = [
     placement: 'bottom',
   },
   {
+    id: 'student-anamnesis',
+    module: 'Progreso',
+    icon: ClipboardList,
+    title: '7. Ficha Inicial (Anamnesis) del Alumno',
+    description:
+      'Consulta en un vistazo el objetivo, experiencia, hábitos de sueño/estrés, lesiones previas (destacadas en alerta) y lo que tu alumno te contó libremente antes de empezar.',
+    target: '[data-tour="student-anamnesis-panel"]',
+    panel: 'students',
+    openInvite: false,
+    demoStudent: true,
+    progressTab: 'anamnesis',
+    placement: 'bottom',
+  },
+  {
     id: 'student-evaluations',
     module: 'Progreso',
     icon: ClipboardList,
-    title: '6. Evaluaciones Físicas y Composición Corporal',
+    title: '8. Evaluaciones Físicas y Corporales con Gráficos',
     description:
-      'En esta segunda pestaña puedes registrar y consultar tests físicos (1RM, CMJ, Cooper, plancha) y mediciones de composición corporal (% grasa, músculo y perímetros).',
+      'Registra tests físicos (1RM, CMJ, Cooper) y bioimpedancia (% grasa, músculo, perímetros) con gráficos automáticos de evolución y tarjetas de delta desde la primera medición.',
     target: '[data-tour="student-evaluations-panel"]',
     panel: 'students',
     openInvite: false,
@@ -110,7 +142,7 @@ const TOUR_STEPS = [
     id: 'exercises-catalog',
     module: 'Ejercicios',
     icon: Dumbbell,
-    title: '7. Catálogo y Ejercicios Personalizados',
+    title: '9. Catálogo y Ejercicios Personalizados',
     description:
       'Syncro incluye un catálogo global listo para usar. Además, puedes añadir tus propios videos de YouTube a cualquier ejercicio o crear ejercicios nuevos con GIF y bandas.',
     target: '[data-tour="exercises-custom-form"]',
@@ -124,9 +156,9 @@ const TOUR_STEPS = [
     id: 'routine-actions',
     module: 'Rutinas',
     icon: ClipboardList,
-    title: '8. Crea o Importa Rutinas en Segundos',
+    title: '10. Rutinas Clásicas o Pro (Aprox. y RIR/RPE)',
     description:
-      'Usa "Crear Rutina" para armar planes día por día con series, reps y descanso, o usa "Importar Rutina" para subir tus planillas de Excel, CSV, Word o PDF automáticamente.',
+      'Usa "Crear Rutina" para trabajar de forma clásica o activar el Modo Pro (series de aproximación, RIR/RPE objetivo y rango de reps), o usa "Importar Rutina" desde Excel, CSV, Word o PDF.',
     target: '[data-tour="routine-actions"]',
     fallbackTarget: '[data-tour="mobile-menu-btn"]',
     panel: 'routines',
@@ -139,7 +171,7 @@ const TOUR_STEPS = [
     id: 'routines-list',
     module: 'Rutinas',
     icon: ClipboardList,
-    title: '9. Versionado y Asignación Masiva',
+    title: '11. Versionado y Asignación Masiva',
     description:
       'Desde "Mis Rutinas" puedes editar (creando versiones inmutables), duplicar planes y usar "Asignar a Alumnos" para enviar la misma rutina a uno o varios alumnos de una sola vez.',
     target: '[data-tour="routines-list"]',
@@ -154,7 +186,7 @@ const TOUR_STEPS = [
     id: 'finances',
     module: 'Finanzas',
     icon: DollarSign,
-    title: '10. Control Total de Finanzas',
+    title: '12. Control Total de Finanzas',
     description:
       'Visualiza tus ingresos reales vs. esperados, filtra alumnos por vencimiento o paquetes de clases, envía recordatorios por WhatsApp y registra pagos con un clic.',
     target: '[data-tour="finances-summary"]',
@@ -169,7 +201,7 @@ const TOUR_STEPS = [
     id: 'pwa-install',
     module: 'App',
     icon: Smartphone,
-    title: '11. Instala Syncro en tu Celular',
+    title: '13. Instala Syncro en tu Celular',
     description:
       'En "Cómo usar" encontrarás la guía rápida para instalar Syncro como app en Android o iPhone, además de un botón para repetir este tour interactivo cuando quieras.',
     target: '[data-tour="pwa-install-card"]',
@@ -215,6 +247,7 @@ export default function CoachOnboardingTour({
       demoStudent: Boolean(currentStep.demoStudent),
       useDemoCard: Boolean(currentStep.useDemoCard),
       progressTab: currentStep.progressTab || 'training',
+      profileSection: currentStep.profileSection,
     });
   }, [isOpen, stepIndex]);
 

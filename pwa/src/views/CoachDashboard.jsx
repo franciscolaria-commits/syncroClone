@@ -96,20 +96,20 @@ export default function CoachDashboard() {
     ? audits.length
     : (bootstrapQuery.data?.pending_audits_count ?? 0);
 
-  
+
   const [showImportModal, setShowImportModal] = useState(false);
-  
-  
+
+
   const [exerciseSearchQuery, setExerciseSearchQuery] = useState('');
   const [exerciseCategoryFilter, setExerciseCategoryFilter] = useState('Todas');
-  
-  
+
+
   const [editingRoutine, setEditingRoutine] = useState(null);
   const [highlightExerciseId, setHighlightExerciseId] = useState(null);
   const [resolvingAlertSessionId, setResolvingAlertSessionId] = useState(null);
   const [profileSection, setProfileSection] = useState('personal');
-  
-  
+
+
   const [loadingAction, setLoadingAction] = useState(null);
   const [assignMenuOpenId, setAssignMenuOpenId] = useState(null);
   const [selectedStudentsForAssign, setSelectedStudentsForAssign] = useState([]);
@@ -129,12 +129,15 @@ export default function CoachDashboard() {
     }
   }, [bootstrapQuery.isSuccess, profile]);
 
-  const handleTourNavigateState = React.useCallback(({ panel, openInvite, demoStudent, useDemoCard, progressTab }) => {
+  const handleTourNavigateState = React.useCallback(({ panel, openInvite, demoStudent, useDemoCard, progressTab, profileSection: nextProfileSection }) => {
     setIsMobileMenuOpen(false);
     setActivePanel(panel);
     setIsInviteOpen(Boolean(openInvite));
     setTourDemoCard(Boolean(useDemoCard));
     setTourProgressTab(progressTab || null);
+    if (nextProfileSection !== undefined) {
+      setProfileSection(nextProfileSection);
+    }
 
     if (demoStudent) {
       setSelectedStudentId(students.length > 0 ? students[0].id_usuario : DEMO_STUDENT_ID);
@@ -221,7 +224,7 @@ export default function CoachDashboard() {
           queryFn: () => api.get('/api/v1/exercises'),
         });
         if (!cancelled) logBgPrefetch('exercises', performance.now() - t2);
-      } catch (e) {}
+      } catch (e) { }
     }, 120);
     return () => {
       cancelled = true;
@@ -229,7 +232,7 @@ export default function CoachDashboard() {
     };
   }, [bootstrapQuery.isSuccess, queryClient]);
 
-  
+
   const handleResolveAudit = async (id, action) => {
     if (!(await modal.confirm(`¿Seguro que deseas ${action} este récord?`))) return;
     setLoadingAction(`audit-${id}-${action}`);
@@ -253,20 +256,20 @@ export default function CoachDashboard() {
     const categoria = e.target.categoria.value;
     const tipo_banda = !esConPeso ? (e.target.tipo_banda.value !== 'ninguna' ? e.target.tipo_banda.value : null) : null;
     const fileInput = e.target.gif_file;
-    
+
     setLoadingAction('create_exercise');
     try {
       let url_gif = undefined;
-      
+
       if (fileInput.files.length > 0) {
         const file = fileInput.files[0];
-        
+
         // Solicitar firma a la API
         const presignedRes = await api.post("/api/v1/storage/presigned", {
           filename: file.name,
           content_type: file.type
         });
-        
+
         // Subir directamente a Cloudflare R2 usando fetch PUT nativo
         const uploadRes = await fetch(presignedRes.upload_url, {
           method: 'PUT',
@@ -275,14 +278,14 @@ export default function CoachDashboard() {
             'Content-Type': file.type
           }
         });
-        
+
         if (!uploadRes.ok) throw new Error("Fallo la subida a Cloudflare R2");
         url_gif = presignedRes.public_url;
       }
-      
-      await api.post("/api/v1/exercises/custom", { 
-        nombre, descripcion, url_media, categoria, url_gif, 
-        es_con_peso: esConPeso, tipo_banda 
+
+      await api.post("/api/v1/exercises/custom", {
+        nombre, descripcion, url_media, categoria, url_gif,
+        es_con_peso: esConPeso, tipo_banda
       });
       await modal.alert("Ejercicio creado exitosamente.");
       e.target.reset();
@@ -297,7 +300,7 @@ export default function CoachDashboard() {
 
   const handleOverrideMedia = async (id_ejercicio) => {
     const url = await modal.prompt("Ingresa la URL de YouTube para este ejercicio global (Solo lo verán tus alumnos):");
-    if (!url) return; 
+    if (!url) return;
     try {
       await api.post(`/api/v1/exercises/${id_ejercicio}/media`, { url_media: url.trim() });
       await modal.alert("Video asignado exitosamente al ejercicio global.");
@@ -312,9 +315,9 @@ export default function CoachDashboard() {
     if (nombre === null) return;
     const url = await modal.prompt("Nueva URL de YouTube para el ejercicio:");
     if (url === null) return;
-    
+
     try {
-      await api.put(`/api/v1/exercises/${ejercicio.id_ejercicio}`, { 
+      await api.put(`/api/v1/exercises/${ejercicio.id_ejercicio}`, {
         nombre: nombre.trim() || undefined,
         url_media: url.trim() || undefined
       });
@@ -349,29 +352,29 @@ export default function CoachDashboard() {
 
   const handleReactivateStudent = async (id) => {
     let dia_vencimiento_personalizado = null;
-    
+
     // Si la config es fijo_por_alumno y el alumno no tiene fecha, pedimos el día
     if (profile?.config_vencimiento_tipo === "fijo_por_alumno") {
-       const student = students.find(s => s.id_usuario === id);
-       if (student && !student.fecha_vencimiento_pago) {
-         const diaStr = window.prompt("Configuración: Día distinto por alumno.\n\nIngresa el DÍA DEL MES (1-31) en que este alumno debe pagar siempre:");
-         if (!diaStr) {
-            await modal.alert("Debes ingresar un día para poder activar a este alumno.");
-            return;
-         }
-         const dia = parseInt(diaStr);
-         if (isNaN(dia) || dia < 1 || dia > 31) {
-            await modal.alert("Día inválido. Debe ser un número entre 1 y 31.");
-            return;
-         }
-         dia_vencimiento_personalizado = dia;
-       }
+      const student = students.find(s => s.id_usuario === id);
+      if (student && !student.fecha_vencimiento_pago) {
+        const diaStr = window.prompt("Configuración: Día distinto por alumno.\n\nIngresa el DÍA DEL MES (1-31) en que este alumno debe pagar siempre:");
+        if (!diaStr) {
+          await modal.alert("Debes ingresar un día para poder activar a este alumno.");
+          return;
+        }
+        const dia = parseInt(diaStr);
+        if (isNaN(dia) || dia < 1 || dia > 31) {
+          await modal.alert("Día inválido. Debe ser un número entre 1 y 31.");
+          return;
+        }
+        dia_vencimiento_personalizado = dia;
+      }
     }
-    
+
     try {
-      await api.patch(`/api/v1/coaches/students/${id}/suspend`, { 
-        estado_activo: true, 
-        dia_vencimiento_personalizado 
+      await api.patch(`/api/v1/coaches/students/${id}/suspend`, {
+        estado_activo: true,
+        dia_vencimiento_personalizado
       });
       await modal.alert("Alumno reactivado con éxito.");
       queryClient.invalidateQueries({ queryKey: ['students'] });
@@ -407,8 +410,8 @@ export default function CoachDashboard() {
     if (!diaStr) return;
     const dia = parseInt(diaStr);
     if (isNaN(dia) || dia < 1 || dia > 31) {
-       await modal.alert("Día inválido. Debe ser un número entre 1 y 31.");
-       return;
+      await modal.alert("Día inválido. Debe ser un número entre 1 y 31.");
+      return;
     }
     try {
       await api.patch(`/api/v1/coaches/students/${id}/payment_date`, { dia_vencimiento_personalizado: dia });
@@ -459,7 +462,7 @@ export default function CoachDashboard() {
     }
 
     try {
-      await api.post(`/api/v1/coaches/students/${studentId}/reload_classes`, { 
+      await api.post(`/api/v1/coaches/students/${studentId}/reload_classes`, {
         clases: pkg.clases,
         gym_paquete_id: pkg.id
       });
@@ -471,9 +474,9 @@ export default function CoachDashboard() {
   };
 
   const studentsWithoutPackage = isGymMode ? students.filter(s => s.tipo_membresia === 'por_clases' && !s.gym_paquete_id && s.estado_activo) : [];
-  
-  const isMissingPackages = isGymMode && 
-    (gymConfig?.gym_tipo_cobro === 'ambos' || gymConfig?.gym_tipo_cobro === 'por_clases') && 
+
+  const isMissingPackages = isGymMode &&
+    (gymConfig?.gym_tipo_cobro === 'ambos' || gymConfig?.gym_tipo_cobro === 'por_clases') &&
     (!gymConfig?.gym_paquetes_clases || gymConfig.gym_paquetes_clases.length === 0);
 
   return (
@@ -509,7 +512,7 @@ export default function CoachDashboard() {
         <div className="bg-red-500/20 border border-red-500/50 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-lg animate-in fade-in slide-in-from-top-4 relative z-30">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-red-500/20 rounded-full shrink-0">
-               <AlertTriangle className="w-6 h-6 text-red-400" />
+              <AlertTriangle className="w-6 h-6 text-red-400" />
             </div>
             <div>
               <h3 className="text-red-400 font-bold text-sm uppercase tracking-wider">Atención: Configuración Incompleta</h3>
@@ -517,7 +520,7 @@ export default function CoachDashboard() {
             </div>
           </div>
           <button onClick={() => setActivePanel('profile')} className="shrink-0 px-4 py-2 bg-red-500 hover:bg-red-400 text-black font-black text-xs uppercase tracking-widest rounded-xl transition-all">
-             Ir a Perfil
+            Ir a Perfil
           </button>
         </div>
       )}
@@ -527,7 +530,7 @@ export default function CoachDashboard() {
         <div className="bg-amber-500/20 border border-amber-500/50 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-lg animate-in fade-in slide-in-from-top-4 relative z-30">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-amber-500/20 rounded-full shrink-0">
-               <AlertTriangle className="w-6 h-6 text-amber-400" />
+              <AlertTriangle className="w-6 h-6 text-amber-400" />
             </div>
             <div>
               <h3 className="text-amber-400 font-bold text-sm uppercase tracking-wider">Alumnos sin paquete asignado</h3>
@@ -535,7 +538,7 @@ export default function CoachDashboard() {
             </div>
           </div>
           <button onClick={() => { setActivePanel('students'); setSelectedStudentId(null); }} className="shrink-0 px-4 py-2 bg-amber-500 hover:bg-amber-400 text-black font-black text-xs uppercase tracking-widest rounded-xl transition-all">
-             Ver Alumnos
+            Ver Alumnos
           </button>
         </div>
       )}
@@ -584,32 +587,32 @@ export default function CoachDashboard() {
       {/* MODAL DE SELECCIÓN DE PAQUETE (GYM MODE) */}
       {reloadModal.isOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-zinc-950/80 backdrop-blur-sm p-4 font-sans text-zinc-200">
-           <div className="w-full max-w-md bg-zinc-900 border border-zinc-800 p-6 flex flex-col gap-6 shadow-2xl rounded-2xl animate-in fade-in zoom-in-95 duration-200">
-              <div>
-                <h3 className="text-xl font-bold text-white">Asignar Paquete Inicial</h3>
-                <p className="text-sm text-zinc-400 mt-1">El alumno no tiene ningún paquete asociado. Elige el paquete correspondiente para regularizarlo.</p>
-              </div>
-              
-              <div className="flex flex-col gap-3 max-h-[50vh] overflow-y-auto no-scrollbar">
-                {gymConfig?.gym_paquetes_clases?.map(pkg => (
-                  <button 
-                    key={pkg.id} 
-                    onClick={() => handleConfirmReloadPackage(pkg.id)}
-                    className={`p-4 rounded-xl border flex justify-between items-center transition-all ${pkg.id === reloadModal.defaultPkgId ? 'border-amber-500 bg-amber-500/10' : 'border-zinc-700 bg-zinc-800/50 hover:bg-zinc-800 hover:border-zinc-600'}`}
-                  >
-                    <div className="flex flex-col text-left">
-                       <span className="font-bold text-amber-400">{pkg.clases} Clases</span>
-                       <span className="text-xs text-zinc-400 mt-0.5">Asignar este paquete</span>
-                    </div>
-                    <span className="font-bold text-white text-lg">${pkg.precio}</span>
-                  </button>
-                ))}
-              </div>
+          <div className="w-full max-w-md bg-zinc-900 border border-zinc-800 p-6 flex flex-col gap-6 shadow-2xl rounded-2xl animate-in fade-in zoom-in-95 duration-200">
+            <div>
+              <h3 className="text-xl font-bold text-white">Asignar Paquete Inicial</h3>
+              <p className="text-sm text-zinc-400 mt-1">El alumno no tiene ningún paquete asociado. Elige el paquete correspondiente para regularizarlo.</p>
+            </div>
 
-              <div className="flex justify-end gap-3 mt-2">
-                 <button onClick={() => setReloadModal({isOpen: false})} className="px-4 py-2 text-sm font-bold tracking-widest uppercase text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-lg transition-all">Cancelar</button>
-              </div>
-           </div>
+            <div className="flex flex-col gap-3 max-h-[50vh] overflow-y-auto no-scrollbar">
+              {gymConfig?.gym_paquetes_clases?.map(pkg => (
+                <button
+                  key={pkg.id}
+                  onClick={() => handleConfirmReloadPackage(pkg.id)}
+                  className={`p-4 rounded-xl border flex justify-between items-center transition-all ${pkg.id === reloadModal.defaultPkgId ? 'border-amber-500 bg-amber-500/10' : 'border-zinc-700 bg-zinc-800/50 hover:bg-zinc-800 hover:border-zinc-600'}`}
+                >
+                  <div className="flex flex-col text-left">
+                    <span className="font-bold text-amber-400">{pkg.clases} Clases</span>
+                    <span className="text-xs text-zinc-400 mt-0.5">Asignar este paquete</span>
+                  </div>
+                  <span className="font-bold text-white text-lg">${pkg.precio}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="flex justify-end gap-3 mt-2">
+              <button onClick={() => setReloadModal({ isOpen: false })} className="px-4 py-2 text-sm font-bold tracking-widest uppercase text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-lg transition-all">Cancelar</button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -660,270 +663,270 @@ export default function CoachDashboard() {
               </React.Suspense>
             </div>
           ) : (
-          <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div data-tour="invite-card" className="glass-card rounded-2xl p-6 shadow-lg md:col-span-1 flex flex-col gap-4 order-2 md:order-1">
-              <div 
-                className="flex items-center justify-between cursor-pointer" 
-                onClick={() => setIsInviteOpen(!isInviteOpen)}
-              >
-                <div>
-                  <h2 className="text-lg font-bold text-zinc-100">Formas de invitar a tus alumnos</h2>
-                  <p className="text-xs text-zinc-400 mt-1 leading-relaxed">Tus alumnos quedarán vinculados a tu cuenta automáticamente (los códigos no expiran).</p>
-                </div>
-                {isInviteOpen ? <ChevronUp className="text-zinc-400 flex-shrink-0 ml-2" /> : <ChevronDown className="text-zinc-400 flex-shrink-0 ml-2" />}
-              </div>
-              
-              {isInviteOpen && (
-                <div className="flex flex-col gap-5 border border-zinc-800 bg-zinc-900/30 p-4 rounded-xl animate-in fade-in duration-300">
-                {invitations.length === 0 ? (
-                  <div className="text-center">
-                    <p className="text-xs text-zinc-500 italic mb-3">No tienes códigos generados.</p>
-                    <form onSubmit={handleCreateInvitation}>
-                      <button type="submit" disabled={loadingAction === 'create_invitation'} className="w-full py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 font-bold text-xs disabled:opacity-50">
-                        {loadingAction === 'create_invitation' ? 'Generando...' : 'Generar Mi Enlace'}
-                      </button>
-                    </form>
+            <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div data-tour="invite-card" className="glass-card rounded-2xl p-6 shadow-lg md:col-span-1 flex flex-col gap-4 order-2 md:order-1">
+                <div
+                  className="flex items-center justify-between cursor-pointer"
+                  onClick={() => setIsInviteOpen(!isInviteOpen)}
+                >
+                  <div>
+                    <h2 className="text-lg font-bold text-zinc-100">Formas de invitar a tus alumnos</h2>
+                    <p className="text-xs text-zinc-400 mt-1 leading-relaxed">Tus alumnos quedarán vinculados a tu cuenta automáticamente (los códigos no expiran).</p>
                   </div>
-                ) : (
-                  <>
-                    <div className="flex flex-col gap-4">
-                      {/* QR Registro */}
-                      <div className="flex flex-col gap-2">
-                        <span className="text-xs font-bold text-zinc-300">1. QR para Registrarse (Alumnos Nuevos)</span>
-                        <p className="text-[11px] text-zinc-500">Muestra este QR para que el alumno cree su cuenta y se vincule a ti automáticamente.</p>
-                        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-1 bg-zinc-900/40 p-4 rounded-2xl border border-zinc-800/60">
-                          <div className="bg-white p-2 rounded-xl w-28 h-28 flex-shrink-0 shadow-lg">
-                            <img 
-                              src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(window.location.origin + "/login?coachCode=" + invitations[0].codigo_unico)}`} 
-                              alt="QR Registro" 
-                              className="w-full h-full object-contain"
-                            />
-                          </div>
-                          <button
-                            onClick={async () => {
-                              try {
-                                const response = await fetch(`https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(window.location.origin + "/login?coachCode=" + invitations[0].codigo_unico)}`);
-                                const blob = await response.blob();
-                                const url = window.URL.createObjectURL(blob);
-                                const link = document.createElement('a');
-                                link.href = url;
-                                link.download = `QR_Registro_Coach.png`;
-                                document.body.appendChild(link);
-                                link.click();
-                                document.body.removeChild(link);
-                                window.URL.revokeObjectURL(url);
-                              } catch (e) {
-                                modal.alert("Error al descargar el QR.");
-                              }
-                            }}
-                            className="w-full sm:w-auto py-2.5 px-5 bg-zinc-800/80 hover:bg-blue-600 text-zinc-300 hover:text-white rounded-full transition-all text-xs font-semibold shadow-sm flex items-center justify-center gap-2 border border-zinc-700/50 hover:border-transparent active:scale-95"
-                          >
-                            <Download size={14} /> Descargar QR
+                  {isInviteOpen ? <ChevronUp className="text-zinc-400 flex-shrink-0 ml-2" /> : <ChevronDown className="text-zinc-400 flex-shrink-0 ml-2" />}
+                </div>
+
+                {isInviteOpen && (
+                  <div className="flex flex-col gap-5 border border-zinc-800 bg-zinc-900/30 p-4 rounded-xl animate-in fade-in duration-300">
+                    {invitations.length === 0 ? (
+                      <div className="text-center">
+                        <p className="text-xs text-zinc-500 italic mb-3">No tienes códigos generados.</p>
+                        <form onSubmit={handleCreateInvitation}>
+                          <button type="submit" disabled={loadingAction === 'create_invitation'} className="w-full py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 font-bold text-xs disabled:opacity-50">
+                            {loadingAction === 'create_invitation' ? 'Generando...' : 'Generar Mi Enlace'}
                           </button>
-                        </div>
+                        </form>
                       </div>
-
-                      {/* QR Login */}
-                      <div className="flex flex-col gap-2">
-                        <span className="text-xs font-bold text-zinc-300">2. QR para Iniciar Sesión (Alumnos Activos)</span>
-                        <p className="text-[11px] text-zinc-500">Para alumnos que ya tienen cuenta. Escanean este QR y entran directo.</p>
-                        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-1 bg-zinc-900/40 p-4 rounded-2xl border border-zinc-800/60">
-                          <div className="bg-white p-2 rounded-xl w-28 h-28 flex-shrink-0 shadow-lg">
-                            <img 
-                              src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(window.location.origin)}`} 
-                              alt="QR Login" 
-                              className="w-full h-full object-contain"
-                            />
+                    ) : (
+                      <>
+                        <div className="flex flex-col gap-4">
+                          {/* QR Registro */}
+                          <div className="flex flex-col gap-2">
+                            <span className="text-xs font-bold text-zinc-300">1. QR para Registrarse (Alumnos Nuevos)</span>
+                            <p className="text-[11px] text-zinc-500">Muestra este QR para que el alumno cree su cuenta y se vincule a ti automáticamente.</p>
+                            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-1 bg-zinc-900/40 p-4 rounded-2xl border border-zinc-800/60">
+                              <div className="bg-white p-2 rounded-xl w-28 h-28 flex-shrink-0 shadow-lg">
+                                <img
+                                  src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(window.location.origin + "/login?coachCode=" + invitations[0].codigo_unico)}`}
+                                  alt="QR Registro"
+                                  className="w-full h-full object-contain"
+                                />
+                              </div>
+                              <button
+                                onClick={async () => {
+                                  try {
+                                    const response = await fetch(`https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(window.location.origin + "/login?coachCode=" + invitations[0].codigo_unico)}`);
+                                    const blob = await response.blob();
+                                    const url = window.URL.createObjectURL(blob);
+                                    const link = document.createElement('a');
+                                    link.href = url;
+                                    link.download = `QR_Registro_Coach.png`;
+                                    document.body.appendChild(link);
+                                    link.click();
+                                    document.body.removeChild(link);
+                                    window.URL.revokeObjectURL(url);
+                                  } catch (e) {
+                                    modal.alert("Error al descargar el QR.");
+                                  }
+                                }}
+                                className="w-full sm:w-auto py-2.5 px-5 bg-zinc-800/80 hover:bg-blue-600 text-zinc-300 hover:text-white rounded-full transition-all text-xs font-semibold shadow-sm flex items-center justify-center gap-2 border border-zinc-700/50 hover:border-transparent active:scale-95"
+                              >
+                                <Download size={14} /> Descargar QR
+                              </button>
+                            </div>
                           </div>
-                          <button
-                            onClick={async () => {
-                              try {
-                                const response = await fetch(`https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(window.location.origin)}`);
-                                const blob = await response.blob();
-                                const url = window.URL.createObjectURL(blob);
-                                const link = document.createElement('a');
-                                link.href = url;
-                                link.download = `QR_Login_Syncro.png`;
-                                document.body.appendChild(link);
-                                link.click();
-                                document.body.removeChild(link);
-                                window.URL.revokeObjectURL(url);
-                              } catch (e) {
-                                modal.alert("Error al descargar el QR.");
-                              }
-                            }}
-                            className="w-full sm:w-auto py-2.5 px-5 bg-zinc-800/80 hover:bg-emerald-600 text-zinc-300 hover:text-white rounded-full transition-all text-xs font-semibold shadow-sm flex items-center justify-center gap-2 border border-zinc-700/50 hover:border-transparent active:scale-95"
-                          >
-                            <Download size={14} /> Descargar QR
-                          </button>
+
+                          {/* QR Login */}
+                          <div className="flex flex-col gap-2">
+                            <span className="text-xs font-bold text-zinc-300">2. QR para Iniciar Sesión (Alumnos Activos)</span>
+                            <p className="text-[11px] text-zinc-500">Para alumnos que ya tienen cuenta. Escanean este QR y entran directo.</p>
+                            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-1 bg-zinc-900/40 p-4 rounded-2xl border border-zinc-800/60">
+                              <div className="bg-white p-2 rounded-xl w-28 h-28 flex-shrink-0 shadow-lg">
+                                <img
+                                  src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(window.location.origin)}`}
+                                  alt="QR Login"
+                                  className="w-full h-full object-contain"
+                                />
+                              </div>
+                              <button
+                                onClick={async () => {
+                                  try {
+                                    const response = await fetch(`https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(window.location.origin)}`);
+                                    const blob = await response.blob();
+                                    const url = window.URL.createObjectURL(blob);
+                                    const link = document.createElement('a');
+                                    link.href = url;
+                                    link.download = `QR_Login_Syncro.png`;
+                                    document.body.appendChild(link);
+                                    link.click();
+                                    document.body.removeChild(link);
+                                    window.URL.revokeObjectURL(url);
+                                  } catch (e) {
+                                    modal.alert("Error al descargar el QR.");
+                                  }
+                                }}
+                                className="w-full sm:w-auto py-2.5 px-5 bg-zinc-800/80 hover:bg-emerald-600 text-zinc-300 hover:text-white rounded-full transition-all text-xs font-semibold shadow-sm flex items-center justify-center gap-2 border border-zinc-700/50 hover:border-transparent active:scale-95"
+                              >
+                                <Download size={14} /> Descargar QR
+                              </button>
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </div>
-                    <div className="flex flex-col gap-2 mt-2">
-                      <span className="text-xs font-bold text-zinc-300">3. Link Mágico</span>
-                      <p className="text-[11px] text-zinc-500">Envíalo por WhatsApp o redes sociales.</p>
-                      <div className="flex items-center justify-between bg-zinc-950 p-2 rounded border border-zinc-800">
-                        <p className="text-[10px] font-mono truncate text-zinc-400 pr-2">
-                          {window.location.origin}/login?coachCode={invitations[0].codigo_unico.substring(0, 8)}...
-                        </p>
-                        <button 
-                          onClick={() => {
-                            navigator.clipboard.writeText(window.location.origin + "/login?coachCode=" + invitations[0].codigo_unico);
-                            modal.alert("¡Enlace copiado al portapapeles!");
-                          }}
-                          className="text-zinc-500 hover:text-white transition-colors"
-                          title="Copiar Enlace"
-                        >
-                          <Copy size={14} />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col gap-2 mt-2">
-                      <span className="text-xs font-bold text-zinc-300">4. Con tu Email</span>
-                      <p className="text-[11px] text-zinc-500">El alumno se registra en {window.location.origin} y en el campo de vinculación escribe tu correo:</p>
-                      <p className="text-xs font-mono font-bold text-blue-400 bg-blue-900/20 px-2 py-1.5 rounded text-center">
-                        {profile?.usuario?.email}
-                      </p>
-                    </div>
-
-                    {/* Códigos antiguos / Historial */}
-                    <div className="mt-4 pt-4 border-t border-zinc-800">
-                      <h3 className="text-xs text-zinc-400 uppercase tracking-wider font-semibold mb-2">Historial de Códigos UUID</h3>
-                      <p className="text-[10px] text-zinc-500 mb-2">Tus códigos antiguos generados previamente, por si los necesitas.</p>
-                      <div className="flex flex-col gap-2 max-h-32 overflow-y-auto pr-1">
-                        {invitations.map(inv => (
-                          <div key={inv.id_invitacion} className="p-2 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-between">
-                            <p className="text-[10px] font-mono truncate text-zinc-400 pr-2">{inv.codigo_unico}</p>
-                            <button 
+                        <div className="flex flex-col gap-2 mt-2">
+                          <span className="text-xs font-bold text-zinc-300">3. Link Mágico</span>
+                          <p className="text-[11px] text-zinc-500">Envíalo por WhatsApp o redes sociales.</p>
+                          <div className="flex items-center justify-between bg-zinc-950 p-2 rounded border border-zinc-800">
+                            <p className="text-[10px] font-mono truncate text-zinc-400 pr-2">
+                              {window.location.origin}/login?coachCode={invitations[0].codigo_unico.substring(0, 8)}...
+                            </p>
+                            <button
                               onClick={() => {
-                                navigator.clipboard.writeText(inv.codigo_unico);
-                                modal.alert("¡Código copiado al portapapeles!");
+                                navigator.clipboard.writeText(window.location.origin + "/login?coachCode=" + invitations[0].codigo_unico);
+                                modal.alert("¡Enlace copiado al portapapeles!");
                               }}
                               className="text-zinc-500 hover:text-white transition-colors"
-                              title="Copiar Código UUID"
+                              title="Copiar Enlace"
                             >
-                              <Copy size={12} />
+                              <Copy size={14} />
                             </button>
                           </div>
-                        ))}
-                      </div>
-                    </div>
-                  </>
-                )}
-                </div>
-              )}
-            </div>
-            <div data-tour="students-list" className="glass-card rounded-2xl p-6 shadow-lg md:col-span-2 flex flex-col gap-6 order-1 md:order-2">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div 
-                  className="flex items-center justify-between cursor-pointer sm:cursor-auto"
-                  onClick={() => setIsStudentsOpen(!isStudentsOpen)}
-                >
-                  <h2 className="text-lg font-bold text-zinc-100 flex items-center gap-2">
-                    Mis Alumnos
-                    <span className="text-sm font-normal text-zinc-400 bg-zinc-800 px-2 py-0.5 rounded-full">{students.length}</span>
-                  </h2>
-                  {isStudentsOpen ? <ChevronUp className="text-zinc-400 sm:hidden ml-2" /> : <ChevronDown className="text-zinc-400 sm:hidden ml-2" />}
-                </div>
-                {isStudentsOpen && (
-                  <input 
-                    type="text" 
-                    placeholder="Buscar por nombre, correo o etiqueta..." 
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="bg-zinc-900 border border-zinc-700 text-sm text-zinc-200 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 w-full sm:w-64 transition-all"
-                  />
-                )}
-              </div>
-              
-              {isStudentsOpen && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-in fade-in duration-300">
-                {(students.length === 0 && tourDemoCard ? [DEMO_STUDENT_CARD] : students).filter(alumno => {
-                  const search = searchTerm.toLowerCase();
-                  const nameEmailMatch = alumno.usuario.email.toLowerCase().includes(search);
-                  const tagMatch = alumno.clasificacion && alumno.clasificacion.toLowerCase().includes(search);
-                  return nameEmailMatch || tagMatch;
-                }).length === 0 ? <p className="col-span-2 text-center text-zinc-500 text-sm">No se encontraron alumnos.</p> : (students.length === 0 && tourDemoCard ? [DEMO_STUDENT_CARD] : students).filter(alumno => {
-                  const search = searchTerm.toLowerCase();
-                  const nameEmailMatch = alumno.usuario.email.toLowerCase().includes(search);
-                  const tagMatch = alumno.clasificacion && alumno.clasificacion.toLowerCase().includes(search);
-                  return nameEmailMatch || tagMatch;
-                }).map(alumno => (
-                  <div key={alumno.id_usuario} className={`p-4 rounded-xl border flex flex-col justify-between gap-3 ${alumno.estado_activo ? (isGymMode && alumno.tipo_membresia === 'por_clases' && !alumno.gym_paquete_id ? 'bg-amber-950/20 border-amber-500/50 shadow-[0_0_15px_rgba(245,158,11,0.1)]' : 'bg-zinc-900/60 border-zinc-800/40') : 'bg-red-950/10 border-red-900/40 opacity-75'}`}>
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-sm font-bold text-zinc-100">{alumno.usuario.email.split('@')[0]}</h3>
-                        <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                          {alumno.requiere_autorizacion_tutor && !alumno.autorizacion_tutor_completada && (
-                            <span className="text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/30 px-2 py-0.5 rounded-full font-bold flex items-center gap-1 shadow-sm">
-                              🟡 Pendiente Tutor
-                            </span>
-                          )}
-                          {alumno.requiere_autorizacion_tutor && alumno.autorizacion_tutor_completada && (
-                            <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full font-bold flex items-center gap-1 shadow-sm">
-                              🟢 Tutor Autorizado
-                            </span>
-                          )}
-                          {!alumno.estado_activo && <span className="text-[10px] bg-red-900/40 text-red-400 px-2 py-0.5 rounded-full uppercase tracking-wider font-bold">Suspendido</span>}
                         </div>
-                      </div>
-                      <p className="text-[10px] text-zinc-500">{alumno.usuario.email}</p>
-                      
-                      <div className="mt-3 space-y-1">
-                        <p className="text-xs text-zinc-400 font-medium flex items-center gap-2">
-                          Clasificación: 
-                          <span className={alumno.clasificacion ? "text-amber-400 font-bold" : "text-zinc-600 italic"}>{alumno.clasificacion || "Sin asignar"}</span>
-                          <button onClick={() => handleUpdateClasificacion(alumno.id_usuario)} className="text-zinc-500 hover:text-blue-400 ml-auto">
-                            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-                          </button>
-                        </p>
-                        <p className="text-xs text-zinc-400 font-medium">Objetivo: <span className="text-blue-400">{alumno.objetivo || "No definido"}</span></p>
-                        <p className="text-xs text-zinc-400 font-medium">Rutina: <span className={alumno.rutina_nombre ? "text-emerald-400" : "text-zinc-500"}>{alumno.rutina_nombre || "Ninguna asignada"}</span></p>
-                        
-                        {profile?.config_vencimiento_tipo === "fijo_por_alumno" && (
-                          <p className="text-xs text-zinc-400 font-medium flex items-center gap-2 mt-1 border-t border-zinc-800 pt-1">
-                            Día de pago: 
-                            <span className="text-emerald-400 font-bold">
-                              {alumno.fecha_vencimiento_pago ? new Date(alumno.fecha_vencimiento_pago).getDate() : "No asignado"}
-                            </span>
-                            <button onClick={() => handleUpdatePaymentDate(alumno.id_usuario)} className="text-zinc-500 hover:text-emerald-400 ml-auto" title="Editar día de pago">
-                              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-                            </button>
+
+                        <div className="flex flex-col gap-2 mt-2">
+                          <span className="text-xs font-bold text-zinc-300">4. Con tu Email</span>
+                          <p className="text-[11px] text-zinc-500">El alumno se registra en {window.location.origin} y en el campo de vinculación escribe tu correo:</p>
+                          <p className="text-xs font-mono font-bold text-blue-400 bg-blue-900/20 px-2 py-1.5 rounded text-center">
+                            {profile?.usuario?.email}
                           </p>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex gap-2 w-full mt-2">
-                      {alumno.estado_activo ? (
-                        <div className="flex flex-col w-full gap-2">
-                          {isGymMode && alumno.tipo_membresia === 'por_clases' && !alumno.gym_paquete_id && gymConfig?.gym_paquetes_clases?.length > 0 && (
-                            <button onClick={() => setReloadModal({ isOpen: true, studentId: alumno.id_usuario, defaultPkgId: null })} className="w-full py-2 px-3 rounded-lg text-xs bg-amber-500 hover:bg-amber-400 text-black font-black uppercase tracking-widest shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2">
-                              <AlertTriangle className="w-4 h-4" />
-                              Asignar Paquete
-                            </button>
-                          )}
-                          <div className="flex gap-2 w-full">
-                            <button onClick={() => setSelectedStudentId(alumno.id_usuario)} className="flex-1 py-2 px-3 rounded-lg text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-semibold transition-colors border border-indigo-500/20">Progreso</button>
-                            <button onClick={() => handleDeactivateStudent(alumno.id_usuario)} className="flex-1 py-2 px-3 rounded-lg text-xs bg-red-950/20 hover:bg-red-900/40 text-red-400 border border-red-500/10 font-semibold transition-colors">Suspender</button>
+                        </div>
+
+                        {/* Códigos antiguos / Historial */}
+                        <div className="mt-4 pt-4 border-t border-zinc-800">
+                          <h3 className="text-xs text-zinc-400 uppercase tracking-wider font-semibold mb-2">Historial de Códigos UUID</h3>
+                          <p className="text-[10px] text-zinc-500 mb-2">Tus códigos antiguos generados previamente, por si los necesitas.</p>
+                          <div className="flex flex-col gap-2 max-h-32 overflow-y-auto pr-1">
+                            {invitations.map(inv => (
+                              <div key={inv.id_invitacion} className="p-2 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-between">
+                                <p className="text-[10px] font-mono truncate text-zinc-400 pr-2">{inv.codigo_unico}</p>
+                                <button
+                                  onClick={() => {
+                                    navigator.clipboard.writeText(inv.codigo_unico);
+                                    modal.alert("¡Código copiado al portapapeles!");
+                                  }}
+                                  className="text-zinc-500 hover:text-white transition-colors"
+                                  title="Copiar Código UUID"
+                                >
+                                  <Copy size={12} />
+                                </button>
+                              </div>
+                            ))}
                           </div>
                         </div>
-                      ) : (
-                        <>
-                          <button onClick={() => handleReactivateStudent(alumno.id_usuario)} className="flex-1 py-2 px-3 rounded-lg text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition-colors">Reactivar</button>
-                          <button onClick={() => handleHardDeleteStudent(alumno.id_usuario)} className="flex-1 py-2 px-3 rounded-lg text-xs bg-red-600 hover:bg-red-500 text-white font-semibold transition-colors">Eliminar Def.</button>
-                        </>
-                      )}
-                    </div>
+                      </>
+                    )}
                   </div>
-                ))}
+                )}
               </div>
-              )}
-            </div>
-          </section>
+              <div data-tour="students-list" className="glass-card rounded-2xl p-6 shadow-lg md:col-span-2 flex flex-col gap-6 order-1 md:order-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div
+                    className="flex items-center justify-between cursor-pointer sm:cursor-auto"
+                    onClick={() => setIsStudentsOpen(!isStudentsOpen)}
+                  >
+                    <h2 className="text-lg font-bold text-zinc-100 flex items-center gap-2">
+                      Mis Alumnos
+                      <span className="text-sm font-normal text-zinc-400 bg-zinc-800 px-2 py-0.5 rounded-full">{students.length}</span>
+                    </h2>
+                    {isStudentsOpen ? <ChevronUp className="text-zinc-400 sm:hidden ml-2" /> : <ChevronDown className="text-zinc-400 sm:hidden ml-2" />}
+                  </div>
+                  {isStudentsOpen && (
+                    <input
+                      type="text"
+                      placeholder="Buscar por nombre, correo o etiqueta..."
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      className="bg-zinc-900 border border-zinc-700 text-sm text-zinc-200 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 w-full sm:w-64 transition-all"
+                    />
+                  )}
+                </div>
+
+                {isStudentsOpen && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-in fade-in duration-300">
+                    {(students.length === 0 && tourDemoCard ? [DEMO_STUDENT_CARD] : students).filter(alumno => {
+                      const search = searchTerm.toLowerCase();
+                      const nameEmailMatch = alumno.usuario.email.toLowerCase().includes(search);
+                      const tagMatch = alumno.clasificacion && alumno.clasificacion.toLowerCase().includes(search);
+                      return nameEmailMatch || tagMatch;
+                    }).length === 0 ? <p className="col-span-2 text-center text-zinc-500 text-sm">No se encontraron alumnos.</p> : (students.length === 0 && tourDemoCard ? [DEMO_STUDENT_CARD] : students).filter(alumno => {
+                      const search = searchTerm.toLowerCase();
+                      const nameEmailMatch = alumno.usuario.email.toLowerCase().includes(search);
+                      const tagMatch = alumno.clasificacion && alumno.clasificacion.toLowerCase().includes(search);
+                      return nameEmailMatch || tagMatch;
+                    }).map(alumno => (
+                      <div key={alumno.id_usuario} className={`p-4 rounded-xl border flex flex-col justify-between gap-3 ${alumno.estado_activo ? (isGymMode && alumno.tipo_membresia === 'por_clases' && !alumno.gym_paquete_id ? 'bg-amber-950/20 border-amber-500/50 shadow-[0_0_15px_rgba(245,158,11,0.1)]' : 'bg-zinc-900/60 border-zinc-800/40') : 'bg-red-950/10 border-red-900/40 opacity-75'}`}>
+                        <div>
+                          <div className="flex items-center justify-between">
+                            <h3 className="text-sm font-bold text-zinc-100">{alumno.usuario.email.split('@')[0]}</h3>
+                            <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                              {alumno.requiere_autorizacion_tutor && !alumno.autorizacion_tutor_completada && (
+                                <span className="text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/30 px-2 py-0.5 rounded-full font-bold flex items-center gap-1 shadow-sm">
+                                  🟡 Pendiente Tutor
+                                </span>
+                              )}
+                              {alumno.requiere_autorizacion_tutor && alumno.autorizacion_tutor_completada && (
+                                <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full font-bold flex items-center gap-1 shadow-sm">
+                                  🟢 Tutor Autorizado
+                                </span>
+                              )}
+                              {!alumno.estado_activo && <span className="text-[10px] bg-red-900/40 text-red-400 px-2 py-0.5 rounded-full uppercase tracking-wider font-bold">Suspendido</span>}
+                            </div>
+                          </div>
+                          <p className="text-[10px] text-zinc-500">{alumno.usuario.email}</p>
+
+                          <div className="mt-3 space-y-1">
+                            <p className="text-xs text-zinc-400 font-medium flex items-center gap-2">
+                              Clasificación:
+                              <span className={alumno.clasificacion ? "text-amber-400 font-bold" : "text-zinc-600 italic"}>{alumno.clasificacion || "Sin asignar"}</span>
+                              <button onClick={() => handleUpdateClasificacion(alumno.id_usuario)} className="text-zinc-500 hover:text-blue-400 ml-auto">
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                              </button>
+                            </p>
+                            <p className="text-xs text-zinc-400 font-medium">Objetivo: <span className="text-blue-400">{alumno.objetivo || "No definido"}</span></p>
+                            <p className="text-xs text-zinc-400 font-medium">Rutina: <span className={alumno.rutina_nombre ? "text-emerald-400" : "text-zinc-500"}>{alumno.rutina_nombre || "Ninguna asignada"}</span></p>
+
+                            {profile?.config_vencimiento_tipo === "fijo_por_alumno" && (
+                              <p className="text-xs text-zinc-400 font-medium flex items-center gap-2 mt-1 border-t border-zinc-800 pt-1">
+                                Día de pago:
+                                <span className="text-emerald-400 font-bold">
+                                  {alumno.fecha_vencimiento_pago ? new Date(alumno.fecha_vencimiento_pago).getDate() : "No asignado"}
+                                </span>
+                                <button onClick={() => handleUpdatePaymentDate(alumno.id_usuario)} className="text-zinc-500 hover:text-emerald-400 ml-auto" title="Editar día de pago">
+                                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                                </button>
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex gap-2 w-full mt-2">
+                          {alumno.estado_activo ? (
+                            <div className="flex flex-col w-full gap-2">
+                              {isGymMode && alumno.tipo_membresia === 'por_clases' && !alumno.gym_paquete_id && gymConfig?.gym_paquetes_clases?.length > 0 && (
+                                <button onClick={() => setReloadModal({ isOpen: true, studentId: alumno.id_usuario, defaultPkgId: null })} className="w-full py-2 px-3 rounded-lg text-xs bg-amber-500 hover:bg-amber-400 text-black font-black uppercase tracking-widest shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2">
+                                  <AlertTriangle className="w-4 h-4" />
+                                  Asignar Paquete
+                                </button>
+                              )}
+                              <div className="flex gap-2 w-full">
+                                <button onClick={() => setSelectedStudentId(alumno.id_usuario)} className="flex-1 py-2 px-3 rounded-lg text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-semibold transition-colors border border-indigo-500/20">Progreso</button>
+                                <button onClick={() => handleDeactivateStudent(alumno.id_usuario)} className="flex-1 py-2 px-3 rounded-lg text-xs bg-red-950/20 hover:bg-red-900/40 text-red-400 border border-red-500/10 font-semibold transition-colors">Suspender</button>
+                              </div>
+                            </div>
+                          ) : (
+                            <>
+                              <button onClick={() => handleReactivateStudent(alumno.id_usuario)} className="flex-1 py-2 px-3 rounded-lg text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition-colors">Reactivar</button>
+                              <button onClick={() => handleHardDeleteStudent(alumno.id_usuario)} className="flex-1 py-2 px-3 rounded-lg text-xs bg-red-600 hover:bg-red-500 text-white font-semibold transition-colors">Eliminar Def.</button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
           )
         )}
-        
+
         {activePanel === 'audits' && (
           <section className="glass-card rounded-2xl p-6 shadow-lg flex flex-col gap-6">
             <div>
@@ -955,12 +958,12 @@ export default function CoachDashboard() {
             <div className="mt-6 border-t border-zinc-800 pt-6">
               <h2 className="text-lg font-bold text-red-500 flex items-center gap-2 mb-1">🚨 Alertas de Baja Asistencia</h2>
               <p className="text-xs text-zinc-400 mb-4">Alumnos que asistieron menos del 50% de su objetivo la semana pasada.</p>
-              
+
               <div className="grid grid-cols-1 gap-4">
                 {attendanceAlerts.length === 0 ? <p className="text-zinc-500 text-sm">No hay alertas de asistencia.</p> : attendanceAlerts.map(alert => {
                   const weekDate = new Date(alert.semana);
                   const dateStr = `${weekDate.getDate().toString().padStart(2, '0')}/${(weekDate.getMonth() + 1).toString().padStart(2, '0')}`;
-                  
+
                   return (
                     <div key={alert.id_alumno} className="p-4 rounded-xl bg-red-950/20 border border-red-500/30 flex flex-col sm:flex-row justify-between gap-4 items-center">
                       <div>
@@ -981,7 +984,7 @@ export default function CoachDashboard() {
             </div>
           </section>
         )}
-        
+
         {activePanel === 'exercises' && (
           <section className="glass-card rounded-2xl p-6 shadow-lg flex flex-col gap-6">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -993,14 +996,14 @@ export default function CoachDashboard() {
 
             {/* Filtros de Búsqueda */}
             <div className="flex flex-col sm:flex-row gap-3">
-              <input 
-                type="text" 
-                placeholder="Buscar ejercicio por nombre..." 
+              <input
+                type="text"
+                placeholder="Buscar ejercicio por nombre..."
                 value={exerciseSearchQuery}
                 onChange={(e) => setExerciseSearchQuery(e.target.value)}
                 className="flex-1 bg-zinc-950 border border-zinc-800 rounded-lg px-4 py-2.5 text-sm text-zinc-200 outline-none focus:border-emerald-500 transition-colors"
               />
-              <select 
+              <select
                 value={exerciseCategoryFilter}
                 onChange={(e) => setExerciseCategoryFilter(e.target.value)}
                 className="sm:w-48 bg-zinc-950 border border-zinc-800 rounded-lg px-4 py-2.5 text-sm text-zinc-200 outline-none focus:border-emerald-500 transition-colors"
@@ -1031,7 +1034,7 @@ export default function CoachDashboard() {
                 </select>
                 <textarea name="descripcion" placeholder="Instrucciones breves..." required className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-4 py-2 text-sm text-zinc-200 h-20 resize-none"></textarea>
                 <input type="url" name="url_media" placeholder="URL de YouTube (Opcional)" className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-4 py-2 text-sm text-zinc-200" />
-                
+
                 <div className="flex flex-col gap-1">
                   <label className="text-xs text-zinc-400 font-bold">Subir GIF Demostrativo (Opcional)</label>
                   <input type="file" name="gif_file" accept="image/gif" className="text-xs text-zinc-400 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-500 w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2" />
@@ -1041,7 +1044,7 @@ export default function CoachDashboard() {
                   <input type="checkbox" id="es_con_peso" checked={esConPeso} onChange={(e) => setEsConPeso(e.target.checked)} className="w-4 h-4 text-emerald-600 bg-zinc-900 border-zinc-700 rounded focus:ring-emerald-500" />
                   <label htmlFor="es_con_peso" className="text-sm text-zinc-200">Ejercicio con peso libre/máquina</label>
                 </div>
-                
+
                 {!esConPeso && (
                   <select name="tipo_banda" className="w-full bg-zinc-950 border border-emerald-800/50 rounded-lg px-4 py-2 text-sm text-emerald-100 outline-none mt-1">
                     <option value="ninguna">Sin banda (solo peso corporal)</option>
@@ -1058,47 +1061,47 @@ export default function CoachDashboard() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
-               {exercises.filter(exe => {
-                  const matchesSearch = exe.nombre.toLowerCase().includes(exerciseSearchQuery.toLowerCase());
-                  const matchesCategory = exerciseCategoryFilter === 'Todas' || (exe.categoria || 'General') === exerciseCategoryFilter;
-                  return matchesSearch && matchesCategory;
-                }).map(exe => (
-                 <div key={exe.id_ejercicio} className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800/40 flex flex-col justify-between items-start relative overflow-hidden gap-3">
-                   {exe.id_entrenador && (
-                     <div className="absolute top-0 right-0 bg-emerald-600/20 text-emerald-500 text-[9px] font-black uppercase px-2 py-1 border-b border-l border-emerald-500/20 rounded-bl-lg">
-                       Personalizado
-                     </div>
-                   )}
-                   <div className="flex gap-4 w-full">
-                      <div className="pr-4 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="text-sm font-semibold text-zinc-200">{exe.nombre}</h3>
-                          <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 text-[10px] font-bold uppercase">{exe.categoria || 'General'}</span>
-                          {exe.es_con_peso === false && (
-                            <span className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 text-[10px] font-bold uppercase border border-blue-500/20">
-                              {exe.tipo_banda ? `BANDA ${exe.tipo_banda}` : 'SIN PESO'}
-                            </span>
-                          )}
-                        </div>
-                       <p className="text-xs text-zinc-400 mt-1 leading-relaxed line-clamp-2">{exe.descripcion}</p>
-                     </div>
-                   </div>
-                   {!exe.id_entrenador ? (
-                     <button onClick={() => handleOverrideMedia(exe.id_ejercicio)} className="w-full mt-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs py-2 rounded-lg font-bold border border-zinc-700/50 transition-colors">
-                       {exe.url_media ? 'Editar mi Video 🎥' : 'Añadir mi Video 🎥'}
-                     </button>
-                   ) : (
-                     <div className="flex gap-2 w-full mt-2">
-                       <button onClick={() => handleEditCustomExercise(exe)} className="flex-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs py-2 rounded-lg font-bold border border-zinc-700/50 transition-colors">
-                         Editar
-                       </button>
-                       <button onClick={() => handleDeleteCustomExercise(exe.id_ejercicio)} className="flex-1 bg-red-900/40 hover:bg-red-800/60 text-red-300 text-xs py-2 rounded-lg font-bold border border-red-900/50 transition-colors">
-                         Eliminar
-                       </button>
-                     </div>
-                   )}
-                 </div>
-               ))}
+              {exercises.filter(exe => {
+                const matchesSearch = exe.nombre.toLowerCase().includes(exerciseSearchQuery.toLowerCase());
+                const matchesCategory = exerciseCategoryFilter === 'Todas' || (exe.categoria || 'General') === exerciseCategoryFilter;
+                return matchesSearch && matchesCategory;
+              }).map(exe => (
+                <div key={exe.id_ejercicio} className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800/40 flex flex-col justify-between items-start relative overflow-hidden gap-3">
+                  {exe.id_entrenador && (
+                    <div className="absolute top-0 right-0 bg-emerald-600/20 text-emerald-500 text-[9px] font-black uppercase px-2 py-1 border-b border-l border-emerald-500/20 rounded-bl-lg">
+                      Personalizado
+                    </div>
+                  )}
+                  <div className="flex gap-4 w-full">
+                    <div className="pr-4 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-sm font-semibold text-zinc-200">{exe.nombre}</h3>
+                        <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 text-[10px] font-bold uppercase">{exe.categoria || 'General'}</span>
+                        {exe.es_con_peso === false && (
+                          <span className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 text-[10px] font-bold uppercase border border-blue-500/20">
+                            {exe.tipo_banda ? `BANDA ${exe.tipo_banda}` : 'SIN PESO'}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-zinc-400 mt-1 leading-relaxed line-clamp-2">{exe.descripcion}</p>
+                    </div>
+                  </div>
+                  {!exe.id_entrenador ? (
+                    <button onClick={() => handleOverrideMedia(exe.id_ejercicio)} className="w-full mt-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs py-2 rounded-lg font-bold border border-zinc-700/50 transition-colors">
+                      {exe.url_media ? 'Editar mi Video 🎥' : 'Añadir mi Video 🎥'}
+                    </button>
+                  ) : (
+                    <div className="flex gap-2 w-full mt-2">
+                      <button onClick={() => handleEditCustomExercise(exe)} className="flex-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs py-2 rounded-lg font-bold border border-zinc-700/50 transition-colors">
+                        Editar
+                      </button>
+                      <button onClick={() => handleDeleteCustomExercise(exe.id_ejercicio)} className="flex-1 bg-red-900/40 hover:bg-red-800/60 text-red-300 text-xs py-2 rounded-lg font-bold border border-red-900/50 transition-colors">
+                        Eliminar
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
             </div>
           </section>
         )}
@@ -1107,99 +1110,99 @@ export default function CoachDashboard() {
           <section data-tour="routines-list" className="glass-card rounded-2xl p-6 shadow-lg flex flex-col gap-6">
             <h2 className="text-lg font-bold text-zinc-100">Mis Rutinas Activas</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-               {(routines.length === 0 && tourDemoCard ? [DEMO_ROUTINE_CARD] : routines).map(rut => (
-                 <div key={rut.id_rutina} className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800/40 flex flex-col gap-3">
-                   <div className="flex justify-between items-start">
-                     <div>
-                       <h3 className="text-sm font-semibold text-zinc-200">{rut.nombre_rutina}</h3>
-                       <p className="text-xs text-blue-400 mt-1 font-mono">v{rut.version_id}</p>
-                     </div>
-                     <div className="flex gap-2">
-                       <button 
-                         onClick={() => { setEditingRoutine(rut); setIsBuildingRoutine(true); }}
-                         className="px-2 py-1 bg-zinc-800 text-zinc-300 hover:bg-zinc-700 rounded text-xs"
-                       >
-                         Editar
-                       </button>
-                       <button 
-                         onClick={async () => {
-                           if (!(await modal.confirm(`¿Duplicar la rutina "${rut.nombre_rutina}"?`))) return;
-                           try {
-                             await api.post(`/api/v1/routines/${rut.id_rutina}/duplicate`);
-                             await modal.alert("Rutina duplicada exitosamente.");
-                             queryClient.invalidateQueries({ queryKey: ['routines'] });
-                           } catch(e) { await modal.alert(e.message); }
-                         }}
-                         className="px-2 py-1 bg-indigo-900/40 border border-indigo-500/30 text-indigo-300 hover:bg-indigo-800/60 transition-colors rounded text-xs font-medium"
-                       >
-                         Duplicar
-                       </button>
-                     </div>
-                   </div>
-                   
-                   <div className="mt-2 border-t border-zinc-800/50 pt-3 relative">
-                      <button 
-                        onClick={() => {
-                          if (assignMenuOpenId === rut.id_rutina) {
-                            setAssignMenuOpenId(null);
-                          } else {
-                            setAssignMenuOpenId(rut.id_rutina);
-                            setSelectedStudentsForAssign([]);
-                          }
-                        }}
-                        className="w-full bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/50 rounded p-2 text-xs text-zinc-200 font-bold flex justify-between items-center transition-colors"
-                      >
-                        Asignar a Alumnos
-                        <svg xmlns="http://www.w3.org/2000/svg" className={`h-4 w-4 transition-transform ${assignMenuOpenId === rut.id_rutina ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
-                      </button>
-                      
-                      {assignMenuOpenId === rut.id_rutina && (
-                        <div className="absolute top-full left-0 right-0 mt-1 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl z-10 flex flex-col overflow-hidden">
-                          <div className="max-h-48 overflow-y-auto p-2 flex flex-col gap-1">
-                            {students.length === 0 ? <p className="text-xs text-zinc-500 p-2">No tienes alumnos.</p> : students.map(s => (
-                              <label key={s.id_usuario} className="flex items-center gap-2 p-2 hover:bg-zinc-800 rounded cursor-pointer transition-colors">
-                                <input 
-                                  type="checkbox"
-                                  className="rounded bg-zinc-950 border-zinc-700 text-blue-500 focus:ring-blue-500 focus:ring-offset-zinc-900"
-                                  checked={selectedStudentsForAssign.includes(s.id_usuario)}
-                                  onChange={(e) => {
-                                    if (e.target.checked) {
-                                      setSelectedStudentsForAssign([...selectedStudentsForAssign, s.id_usuario]);
-                                    } else {
-                                      setSelectedStudentsForAssign(selectedStudentsForAssign.filter(id => id !== s.id_usuario));
-                                    }
-                                  }}
-                                />
-                                <span className="text-xs text-zinc-300 truncate">{s.usuario.email}</span>
-                              </label>
-                            ))}
-                          </div>
-                          <div className="p-2 border-t border-zinc-800 bg-zinc-950/50">
-                            <button
-                              disabled={selectedStudentsForAssign.length === 0 || loadingAction === `assign-${rut.id_rutina}`}
-                              onClick={async () => {
-                                setLoadingAction(`assign-${rut.id_rutina}`);
-                                try {
-                                  await api.post(`/api/v1/routines/${rut.id_rutina}/assign-bulk`, { id_alumnos: selectedStudentsForAssign });
-                                  queryClient.invalidateQueries({ queryKey: ['students'] });
-                                  await modal.alert("Rutina asignada exitosamente.");
-                                  setAssignMenuOpenId(null);
-                                } catch (err) {
-                                  await modal.alert(err.message);
-                                } finally {
-                                  setLoadingAction(null);
-                                }
-                              }}
-                              className="w-full py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded transition-colors disabled:opacity-50"
-                            >
-                              {loadingAction === `assign-${rut.id_rutina}` ? 'Procesando...' : `Confirmar (${selectedStudentsForAssign.length})`}
-                            </button>
-                          </div>
-                        </div>
-                      )}
+              {(routines.length === 0 && tourDemoCard ? [DEMO_ROUTINE_CARD] : routines).map(rut => (
+                <div key={rut.id_rutina} className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800/40 flex flex-col gap-3">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <h3 className="text-sm font-semibold text-zinc-200">{rut.nombre_rutina}</h3>
+                      <p className="text-xs text-blue-400 mt-1 font-mono">v{rut.version_id}</p>
                     </div>
-                 </div>
-               ))}
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => { setEditingRoutine(rut); setIsBuildingRoutine(true); }}
+                        className="px-2 py-1 bg-zinc-800 text-zinc-300 hover:bg-zinc-700 rounded text-xs"
+                      >
+                        Editar
+                      </button>
+                      <button
+                        onClick={async () => {
+                          if (!(await modal.confirm(`¿Duplicar la rutina "${rut.nombre_rutina}"?`))) return;
+                          try {
+                            await api.post(`/api/v1/routines/${rut.id_rutina}/duplicate`);
+                            await modal.alert("Rutina duplicada exitosamente.");
+                            queryClient.invalidateQueries({ queryKey: ['routines'] });
+                          } catch (e) { await modal.alert(e.message); }
+                        }}
+                        className="px-2 py-1 bg-indigo-900/40 border border-indigo-500/30 text-indigo-300 hover:bg-indigo-800/60 transition-colors rounded text-xs font-medium"
+                      >
+                        Duplicar
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="mt-2 border-t border-zinc-800/50 pt-3 relative">
+                    <button
+                      onClick={() => {
+                        if (assignMenuOpenId === rut.id_rutina) {
+                          setAssignMenuOpenId(null);
+                        } else {
+                          setAssignMenuOpenId(rut.id_rutina);
+                          setSelectedStudentsForAssign([]);
+                        }
+                      }}
+                      className="w-full bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/50 rounded p-2 text-xs text-zinc-200 font-bold flex justify-between items-center transition-colors"
+                    >
+                      Asignar a Alumnos
+                      <svg xmlns="http://www.w3.org/2000/svg" className={`h-4 w-4 transition-transform ${assignMenuOpenId === rut.id_rutina ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
+                    </button>
+
+                    {assignMenuOpenId === rut.id_rutina && (
+                      <div className="absolute top-full left-0 right-0 mt-1 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl z-10 flex flex-col overflow-hidden">
+                        <div className="max-h-48 overflow-y-auto p-2 flex flex-col gap-1">
+                          {students.length === 0 ? <p className="text-xs text-zinc-500 p-2">No tienes alumnos.</p> : students.map(s => (
+                            <label key={s.id_usuario} className="flex items-center gap-2 p-2 hover:bg-zinc-800 rounded cursor-pointer transition-colors">
+                              <input
+                                type="checkbox"
+                                className="rounded bg-zinc-950 border-zinc-700 text-blue-500 focus:ring-blue-500 focus:ring-offset-zinc-900"
+                                checked={selectedStudentsForAssign.includes(s.id_usuario)}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setSelectedStudentsForAssign([...selectedStudentsForAssign, s.id_usuario]);
+                                  } else {
+                                    setSelectedStudentsForAssign(selectedStudentsForAssign.filter(id => id !== s.id_usuario));
+                                  }
+                                }}
+                              />
+                              <span className="text-xs text-zinc-300 truncate">{s.usuario.email}</span>
+                            </label>
+                          ))}
+                        </div>
+                        <div className="p-2 border-t border-zinc-800 bg-zinc-950/50">
+                          <button
+                            disabled={selectedStudentsForAssign.length === 0 || loadingAction === `assign-${rut.id_rutina}`}
+                            onClick={async () => {
+                              setLoadingAction(`assign-${rut.id_rutina}`);
+                              try {
+                                await api.post(`/api/v1/routines/${rut.id_rutina}/assign-bulk`, { id_alumnos: selectedStudentsForAssign });
+                                queryClient.invalidateQueries({ queryKey: ['students'] });
+                                await modal.alert("Rutina asignada exitosamente.");
+                                setAssignMenuOpenId(null);
+                              } catch (err) {
+                                await modal.alert(err.message);
+                              } finally {
+                                setLoadingAction(null);
+                              }
+                            }}
+                            className="w-full py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded transition-colors disabled:opacity-50"
+                          >
+                            {loadingAction === `assign-${rut.id_rutina}` ? 'Procesando...' : `Confirmar (${selectedStudentsForAssign.length})`}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
           </section>
         )}
@@ -1244,7 +1247,7 @@ export default function CoachDashboard() {
               </div>
             </div>
 
-            <form 
+            <form
               onSubmit={async (e) => {
                 e.preventDefault();
                 const nombre = e.target.nombre.value.trim() || null;
@@ -1255,15 +1258,15 @@ export default function CoachDashboard() {
                 const tipo_cobro_alumnos = e.target.tipo_cobro.value || null;
                 const precioRaw = e.target.precio_cobro.value.trim();
                 const precio_cobro_alumnos = precioRaw ? parseFloat(precioRaw) : null;
-                
+
                 const config_estado_alumno_default = e.target.config_estado_alumno_default.value;
                 const config_vencimiento_tipo = e.target.config_vencimiento_tipo.value;
                 const configVencDiaRaw = e.target.config_vencimiento_dia.value.trim();
                 const config_vencimiento_dia = configVencDiaRaw ? parseInt(configVencDiaRaw) : null;
-                
+
                 try {
-                  await api.put('/api/v1/coaches/profile', { 
-                    nombre, especialidad, biografia, anios_experiencia, 
+                  await api.put('/api/v1/coaches/profile', {
+                    nombre, especialidad, biografia, anios_experiencia,
                     tipo_cobro_alumnos, precio_cobro_alumnos,
                     config_estado_alumno_default, config_vencimiento_tipo, config_vencimiento_dia
                   });
@@ -1296,10 +1299,10 @@ export default function CoachDashboard() {
                       <p className="text-xs text-zinc-400 font-semibold">Foto de Perfil (Cloudflare R2)</p>
                       <label className="cursor-pointer py-2 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-center border border-zinc-700/60 block transition-colors">
                         Subir Nueva Foto
-                        <input 
-                          type="file" 
-                          accept="image/*" 
-                          className="hidden" 
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
                           onChange={async (e) => {
                             const file = e.target.files[0];
                             if (!file) return;
@@ -1318,7 +1321,7 @@ export default function CoachDashboard() {
                             } catch (error) {
                               await modal.alert("Error al subir foto: " + error.message);
                             }
-                          }} 
+                          }}
                         />
                       </label>
                     </div>
@@ -1387,9 +1390,9 @@ export default function CoachDashboard() {
                     <div className="flex flex-col sm:flex-row gap-4">
                       <div className="flex flex-col gap-1 w-full">
                         <label className="text-xs text-zinc-400 font-semibold">Estado inicial por defecto</label>
-                        <select 
-                          name="config_estado_alumno_default" 
-                          defaultValue={profile.config_estado_alumno_default || "activo"} 
+                        <select
+                          name="config_estado_alumno_default"
+                          defaultValue={profile.config_estado_alumno_default || "activo"}
                           className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white outline-none"
                         >
                           <option value="activo">Activo (Puede usar la app al instante)</option>
@@ -1400,9 +1403,9 @@ export default function CoachDashboard() {
                     <div className="flex flex-col sm:flex-row gap-4 mt-2">
                       <div className="flex flex-col gap-1 w-full">
                         <label className="text-xs text-zinc-400 font-semibold">Cálculo de Vencimiento de Pago</label>
-                        <select 
-                          name="config_vencimiento_tipo" 
-                          defaultValue={profile.config_vencimiento_tipo || "individual"} 
+                        <select
+                          name="config_vencimiento_tipo"
+                          defaultValue={profile.config_vencimiento_tipo || "individual"}
                           className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white outline-none"
                         >
                           <option value="individual">Individual (30 días desde que paga o se registra)</option>
@@ -1412,13 +1415,13 @@ export default function CoachDashboard() {
                       </div>
                       <div className="flex flex-col gap-1 w-full">
                         <label className="text-xs text-zinc-400 font-semibold">Día de vencimiento (si es fijo)</label>
-                        <input 
-                          name="config_vencimiento_dia" 
-                          type="number" 
-                          min="1" max="31" 
-                          defaultValue={profile.config_vencimiento_dia || ""} 
-                          placeholder="Ej. 10" 
-                          className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white" 
+                        <input
+                          name="config_vencimiento_dia"
+                          type="number"
+                          min="1" max="31"
+                          defaultValue={profile.config_vencimiento_dia || ""}
+                          placeholder="Ej. 10"
+                          className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white"
                         />
                       </div>
                     </div>
@@ -1452,7 +1455,7 @@ export default function CoachDashboard() {
             </div>
 
             {/* ACORDEÓN 4: VALORACIONES, RIR/RPE Y VISIBILIDAD */}
-            <div className="border border-zinc-800 rounded-xl bg-zinc-900/40 overflow-hidden">
+            <div data-tour="profile-assessments" className="border border-zinc-800 rounded-xl bg-zinc-900/40 overflow-hidden">
               <button
                 type="button"
                 onClick={() => setProfileSection(profileSection === 'assessments' ? null : 'assessments')}
@@ -1560,10 +1563,10 @@ export default function CoachDashboard() {
 
       {isBuildingRoutine && (
         <React.Suspense fallback={<ModuleLoader />}>
-          <WorkoutBuilder 
+          <WorkoutBuilder
             initialData={editingRoutine}
             highlightExerciseId={highlightExerciseId}
-            onClose={() => { setIsBuildingRoutine(false); setEditingRoutine(null); setHighlightExerciseId(null); setResolvingAlertSessionId(null); }} 
+            onClose={() => { setIsBuildingRoutine(false); setEditingRoutine(null); setHighlightExerciseId(null); setResolvingAlertSessionId(null); }}
             onSaveSuccess={async () => {
               if (resolvingAlertSessionId) {
                 try {
@@ -1576,7 +1579,7 @@ export default function CoachDashboard() {
               setHighlightExerciseId(null);
               setResolvingAlertSessionId(null);
               queryClient.invalidateQueries({ queryKey: ['routines'] });
-            }} 
+            }}
           />
         </React.Suspense>
       )}
