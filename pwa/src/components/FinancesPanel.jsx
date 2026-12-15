@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ChevronLeft, ChevronRight, DollarSign, Ban, CheckCircle, MessageCircle, BarChart2, TrendingUp, Users, Dumbbell, Ticket } from 'lucide-react';
+import { ChevronLeft, ChevronRight, DollarSign, Ban, CheckCircle, MessageCircle, BarChart2, TrendingUp, Users, Dumbbell, Ticket, AlertCircle } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { DEMO_FINANCE_SUMMARY, DEMO_PAYMENT_ROW } from '../utils/onboardingDemoData.js';
 
@@ -318,7 +318,7 @@ export default function FinancesPanel({ students, api, loadStudents, modal, prof
   const gymStudentsPorClases = safePayments.filter(p => p.tipo_membresia === 'por_clases');
   const gymStudentsSinClases = gymStudentsPorClases.filter(p => (p.clases_restantes || 0) <= 2);
 
-  const chartData = effectiveSummary ? [...effectiveSummary.historial].reverse().slice(-chartMonths) : [];
+  const chartData = Array.isArray(effectiveSummary?.historial) ? [...effectiveSummary.historial].reverse().slice(-chartMonths) : [];
 
   return (
     <div className="space-y-6">

@@ -7,6 +7,7 @@ import { Menu, X, Copy, Download, ChevronDown, ChevronUp, AlertTriangle, ShieldA
 import CoachOnboardingTour from '../components/CoachOnboardingTour.jsx';
 import DiscomfortAlertBanner from '../components/DiscomfortAlertBanner.jsx';
 import { DEMO_STUDENT_ID, DEMO_STUDENT_CARD, DEMO_ROUTINE_CARD } from '../utils/onboardingDemoData.js';
+import ErrorBoundary from '../components/ErrorBoundary.jsx';
 
 const WorkoutBuilder = React.lazy(() => import('./WorkoutBuilder.jsx'));
 const StudentProgress = React.lazy(() => import('./StudentProgress.jsx'));
@@ -20,6 +21,13 @@ const ModuleLoader = () => (
   <div className="p-8 text-center text-xs text-zinc-400 font-semibold uppercase tracking-widest animate-pulse">
     Cargando módulo...
   </div>
+);
+
+// Suspense + ErrorBoundary: si un panel falla, el resto del dashboard sigue funcionando
+const SafeSuspense = ({ children }) => (
+  <ErrorBoundary>
+    <React.Suspense fallback={<ModuleLoader />}>{children}</React.Suspense>
+  </ErrorBoundary>
 );
 
 export default function CoachDashboard() {
@@ -658,9 +666,9 @@ export default function CoachDashboard() {
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
                 Volver a Mis Alumnos
               </button>
-              <React.Suspense fallback={<ModuleLoader />}>
+              <SafeSuspense>
                 <StudentProgress studentId={selectedStudentId} forcedTab={tourProgressTab} />
-              </React.Suspense>
+              </SafeSuspense>
             </div>
           ) : (
             <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -844,12 +852,12 @@ export default function CoachDashboard() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-in fade-in duration-300">
                     {(students.length === 0 && tourDemoCard ? [DEMO_STUDENT_CARD] : students).filter(alumno => {
                       const search = searchTerm.toLowerCase();
-                      const nameEmailMatch = alumno.usuario.email.toLowerCase().includes(search);
+                      const nameEmailMatch = (alumno.usuario?.email || '').toLowerCase().includes(search);
                       const tagMatch = alumno.clasificacion && alumno.clasificacion.toLowerCase().includes(search);
                       return nameEmailMatch || tagMatch;
                     }).length === 0 ? <p className="col-span-2 text-center text-zinc-500 text-sm">No se encontraron alumnos.</p> : (students.length === 0 && tourDemoCard ? [DEMO_STUDENT_CARD] : students).filter(alumno => {
                       const search = searchTerm.toLowerCase();
-                      const nameEmailMatch = alumno.usuario.email.toLowerCase().includes(search);
+                      const nameEmailMatch = (alumno.usuario?.email || '').toLowerCase().includes(search);
                       const tagMatch = alumno.clasificacion && alumno.clasificacion.toLowerCase().includes(search);
                       return nameEmailMatch || tagMatch;
                     }).map(alumno => (
@@ -1208,15 +1216,15 @@ export default function CoachDashboard() {
         )}
 
         {activePanel === 'finances' && (
-          <React.Suspense fallback={<ModuleLoader />}>
+          <SafeSuspense>
             <FinancesPanel students={students} api={api} loadStudents={() => queryClient.invalidateQueries({ queryKey: ['students'] })} modal={modal} profile={profile} gymConfig={gymConfig} tourDemoMode={tourDemoCard} />
-          </React.Suspense>
+          </SafeSuspense>
         )}
 
         {activePanel === 'tutorial' && (
-          <React.Suspense fallback={<ModuleLoader />}>
+          <SafeSuspense>
             <TutorialPanel onStartInteractiveTour={() => setIsTourActive(true)} />
-          </React.Suspense>
+          </SafeSuspense>
         )}
 
         {activePanel === 'profile' && (
@@ -1447,9 +1455,9 @@ export default function CoachDashboard() {
               </button>
               {profileSection === 'gym' && (
                 <div className="p-4 pt-2 border-t border-zinc-800/70">
-                  <React.Suspense fallback={<ModuleLoader />}>
+                  <SafeSuspense>
                     <GymConfigPanel />
-                  </React.Suspense>
+                  </SafeSuspense>
                 </div>
               )}
             </div>
@@ -1468,9 +1476,9 @@ export default function CoachDashboard() {
               </button>
               {profileSection === 'assessments' && (
                 <div className="p-4 pt-2 border-t border-zinc-800/70">
-                  <React.Suspense fallback={<ModuleLoader />}>
+                  <SafeSuspense>
                     <AssessmentConfigPanel />
-                  </React.Suspense>
+                  </SafeSuspense>
                 </div>
               )}
             </div>
@@ -1562,7 +1570,7 @@ export default function CoachDashboard() {
       </div>
 
       {isBuildingRoutine && (
-        <React.Suspense fallback={<ModuleLoader />}>
+        <SafeSuspense>
           <WorkoutBuilder
             initialData={editingRoutine}
             highlightExerciseId={highlightExerciseId}
@@ -1581,16 +1589,16 @@ export default function CoachDashboard() {
               queryClient.invalidateQueries({ queryKey: ['routines'] });
             }}
           />
-        </React.Suspense>
+        </SafeSuspense>
       )}
       {/* Import Routine Modal */}
       {showImportModal && (
-        <React.Suspense fallback={<ModuleLoader />}>
+        <SafeSuspense>
           <ImportRoutineModal
             students={students}
             onClose={() => setShowImportModal(false)}
           />
-        </React.Suspense>
+        </SafeSuspense>
       )}
 
       {/* Modal Confirmación de Cancelación de Suscripción */}

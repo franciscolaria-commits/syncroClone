@@ -8,6 +8,12 @@ import './index.css'
 import App from './App.jsx'
 
 import { ModalProvider } from './components/ModalProvider.jsx'
+import ErrorBoundary, { reloadOnceForChunkError } from './components/ErrorBoundary.jsx'
+
+// Si un chunk lazy no se puede precargar (deploy nuevo), recargar una vez
+window.addEventListener('vite:preloadError', (event) => {
+  if (reloadOnceForChunkError()) event.preventDefault()
+})
 
 // Query Client configurado para Offline-First
 const queryClient = new QueryClient({
@@ -36,7 +42,9 @@ createRoot(document.getElementById('root')).render(
       persistOptions={{ persister: asyncStoragePersister }}
     >
       <ModalProvider>
-        <App />
+        <ErrorBoundary fullScreen>
+          <App />
+        </ErrorBoundary>
       </ModalProvider>
     </PersistQueryClientProvider>
   </StrictMode>,

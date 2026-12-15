@@ -237,8 +237,8 @@ export default function ExerciseAnimations({ exerciseName }) {
   if (nameLower.includes("sentadilla") || nameLower.includes("squat") || nameLower.includes("prensa")) return <SquatAnimation />;
   if (nameLower.includes("banca") || nameLower.includes("bench") || nameLower.includes("press inclinado") || nameLower.includes("apertura") || nameLower.includes("fondo")) return <BenchPressAnimation />;
   if (nameLower.includes("muerto") || nameLower.includes("deadlift") || nameLower.includes("isquio")) return <DeadliftAnimation />;
-  if (nameLower.includes("dominada") || nameLower.includes("pull-up") || nameLower.includes("pullup") || nameLower.includes("jalón")) return <PullUpAnimation />;
-  if (nameLower.includes("militar") || nameLower.includes("overhead") || nameLower.includes("elevacion") || nameLower.includes("pájaro")) return <OverheadPressAnimation />;
+  if (nameLower.includes("dominada") || nameLower.includes("pull-up") || nameLower.includes("pullup") || nameLower.includes("jalón")) return <RowAnimation />; // PullUpAnimation no existe: usar animación de tirón
+  if (nameLower.includes("militar") || nameLower.includes("overhead") || nameLower.includes("elevacion") || nameLower.includes("pájaro")) return <GenericAnimation />; // OverheadPressAnimation no existe
   if (nameLower.includes("remo")) return <RowAnimation />;
   if (nameLower.includes("curl") || nameLower.includes("tríceps") || nameLower.includes("biceps")) return <CurlAnimation />;
   if (nameLower.includes("plancha") || nameLower.includes("crunch") || nameLower.includes("rueda") || nameLower.includes("core")) return <PlankAnimation />;
