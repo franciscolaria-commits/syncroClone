@@ -64,6 +64,7 @@ class Entrenador(Base):
     config_visibilidad_alumno  = Column(JSON, default=dict, server_default='{}')
     config_anamnesis           = Column(JSON, default=dict, server_default='{}')
     config_checkin_pre         = Column(JSON, default=dict, server_default='{}')
+    config_whatsapp            = Column(JSON, default=dict, server_default='{}')
 
     usuario = relationship("Usuario")
 
@@ -424,3 +425,22 @@ class CheckinPreEntreno(Base):
     respuestas_extra = Column(JSON, default=dict, server_default='{}')
 
     alumno = relationship("Alumno")
+
+
+class WhatsAppRecordatorioLog(Base):
+    __tablename__ = "whatsapp_recordatorios_log"
+    id_log = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id_entrenador = Column(UUID(as_uuid=True), ForeignKey("entrenadores.id_usuario"), nullable=False, index=True)
+    id_alumno = Column(UUID(as_uuid=True), ForeignKey("alumnos.id_usuario"), nullable=False, index=True)
+    tipo_regla = Column(String, nullable=False)  # 'antes_vencimiento' | 'dia_vencimiento' | 'despues_vencimiento' | 'pocas_clases' | 'sin_clases' | 'manual'
+    origen = Column(String, nullable=False, default="automatico")  # 'automatico' | 'manual'
+    ciclo_referencia = Column(String, nullable=True, index=True)  # ej: '2026-05-10' o 'pkg_2026-05-01_8'
+    anio_mes = Column(String, nullable=False, index=True)  # ej: '2026-05'
+    telefono = Column(String, nullable=True)
+    mensaje_enviado = Column(String, nullable=False)
+    estado = Column(String, nullable=False)  # 'enviado' | 'fallido' | 'sin_telefono' | 'sesion_desconectada'
+    error_detalle = Column(String, nullable=True)
+    fecha_envio = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+
+    alumno = relationship("Alumno")
+    entrenador = relationship("Entrenador")

@@ -85,3 +85,55 @@ async def check_payments_cron(db: Session = Depends(get_db)):
         "emails_dispatched": emails_sent,
         "students_blocked": blocked_count
     }
+
+
+@router.post("/check-whatsapp-reminders")
+async def check_whatsapp_reminders_cron(
+    force: bool = False,
+    db: Session = Depends(get_db),
+):
+    """
+    Endpoint pensado para ejecutarse cada hora (ej: cron-job.org a las :00).
+    Evalúa entrenadores activos con automatización WhatsApp habilitada cuya
+    hora_envio coincida con la hora actual en Argentina (o todos si force=true).
+    """
+    from app.services.whatsapp_service import AR_TZ, evaluate_and_send_for_coach, merge_whatsapp_config
+
+    now_local = datetime.now(AR_TZ)
+    current_hour_prefix = now_local.strftime("%H:")
+
+    coaches = db.query(Entrenador).filter(Entrenador.estado_activo == True).all()  # noqa: E712
+
+    coaches_processed = 0
+    total_sent = 0
+    total_failed = 0
+    total_no_phone = 0
+    total_disconnected = 0
+    total_dedup = 0
+
+    for coach in coaches:
+        cfg = merge_whatsapp_config(coach.config_whatsapp)
+        if not cfg.get("activo"):
+            continue
+        hora_envio = cfg.get("hora_envio", "10:00")
+        if not force and not hora_envio.startswith(current_hour_prefix):
+            continue
+
+        result = await evaluate_and_send_for_coach(db, coach, now_local=now_local, sleep_between_messages=True)
+        coaches_processed += 1
+        total_sent += result["sent"]
+        total_failed += result["failed"]
+        total_no_phone += result["skipped_no_phone"]
+        total_disconnected += result["skipped_disconnected"]
+        total_dedup += result["deduplicated"]
+
+    return {
+        "status": "success",
+        "local_time": now_local.isoformat(),
+        "coaches_processed": coaches_processed,
+        "messages_sent": total_sent,
+        "messages_failed": total_failed,
+        "skipped_no_phone": total_no_phone,
+        "skipped_disconnected": total_disconnected,
+        "deduplicated": total_dedup,
+    }

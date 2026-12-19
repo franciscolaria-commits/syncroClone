@@ -776,3 +776,54 @@ class CheckinPreEntrenoOut(CheckinPreEntrenoCreate):
     class Config:
         from_attributes = True
 
+
+# ==========================================
+# ESQUEMAS DE RECORDATORIOS WHATSAPP
+# ==========================================
+
+class WhatsAppReglaDias(BaseModel):
+    activo: bool = False
+    dias: int = Field(default=2, ge=1, le=30)
+    plantilla: str = ""
+
+class WhatsAppReglaSimple(BaseModel):
+    activo: bool = False
+    plantilla: str = ""
+
+class WhatsAppReglaClases(BaseModel):
+    activo: bool = False
+    umbral_clases: int = Field(default=2, ge=1, le=20)
+    plantilla: str = ""
+
+class WhatsAppConfigUpdate(BaseModel):
+    activo: bool = False
+    hora_envio: str = Field(default="10:00", pattern=r"^\d{2}:\d{2}$")
+    reglas: Optional[dict] = None
+
+class WhatsAppSendManualRequest(BaseModel):
+    id_alumno: UUID
+    mensaje: Optional[str] = None
+    via_wa_me: bool = False
+    anio_mes: Optional[str] = None
+
+class WhatsAppTestMessageRequest(BaseModel):
+    telefono: Optional[str] = None
+    mensaje: Optional[str] = None
+
+class WhatsAppLogOut(BaseModel):
+    id_log: UUID
+    id_entrenador: UUID
+    id_alumno: UUID
+    tipo_regla: str
+    origen: str
+    ciclo_referencia: Optional[str] = None
+    anio_mes: str
+    telefono: Optional[str] = None
+    mensaje_enviado: str
+    estado: str
+    error_detalle: Optional[str] = None
+    fecha_envio: datetime
+
+    class Config:
+        from_attributes = True
+

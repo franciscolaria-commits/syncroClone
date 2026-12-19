@@ -63,6 +63,7 @@ try:
         conn.execute(text("ALTER TABLE entrenadores ADD COLUMN IF NOT EXISTS config_visibilidad_alumno JSON DEFAULT '{}'::json"))
         conn.execute(text("ALTER TABLE entrenadores ADD COLUMN IF NOT EXISTS config_anamnesis JSON DEFAULT '{}'::json"))
         conn.execute(text("ALTER TABLE entrenadores ADD COLUMN IF NOT EXISTS config_checkin_pre JSON DEFAULT '{}'::json"))
+        conn.execute(text("ALTER TABLE entrenadores ADD COLUMN IF NOT EXISTS config_whatsapp JSON DEFAULT '{}'::json"))
 
         # Fase 1: Aproximaciones, RIR/RPE y Feedback
         conn.execute(text("ALTER TABLE rutinas_ejercicios ADD COLUMN IF NOT EXISTS series_aproximacion INTEGER NOT NULL DEFAULT 0"))
@@ -105,6 +106,24 @@ try:
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_pagos_alumnos_alumno_mes ON pagos_alumnos (id_alumno, anio_mes)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_ejercicios_entrenador ON ejercicios (id_entrenador)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_rutinas_entrenador ON rutinas (id_entrenador)"))
+        conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS whatsapp_recordatorios_log (
+                id_log UUID PRIMARY KEY,
+                id_entrenador UUID NOT NULL REFERENCES entrenadores(id_usuario),
+                id_alumno UUID NOT NULL REFERENCES alumnos(id_usuario),
+                tipo_regla VARCHAR NOT NULL,
+                origen VARCHAR NOT NULL DEFAULT 'automatico',
+                ciclo_referencia VARCHAR,
+                anio_mes VARCHAR NOT NULL,
+                telefono VARCHAR,
+                mensaje_enviado VARCHAR NOT NULL,
+                estado VARCHAR NOT NULL,
+                error_detalle VARCHAR,
+                fecha_envio TIMESTAMP NOT NULL DEFAULT now()
+            )
+        """))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_wa_log_coach_mes ON whatsapp_recordatorios_log (id_entrenador, anio_mes)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_wa_log_dedup ON whatsapp_recordatorios_log (id_alumno, tipo_regla, ciclo_referencia)"))
         # Recrear vistas materializadas si aún no excluyen series de aproximación
         mv_rep_def = conn.execute(text("SELECT definition FROM pg_matviews WHERE matviewname = 'mv_rep_maxes'")).scalar()
         if mv_rep_def and "tipo_serie" not in mv_rep_def:
@@ -182,6 +201,7 @@ from app.routers.qr import router as qr_router
 from app.routers.gym_config import router as gym_config_router
 from app.routers.assessments import router as assessments_router
 from app.routers.analytics import router as analytics_router
+from app.routers.whatsapp import router as whatsapp_router
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
@@ -340,6 +360,7 @@ app.include_router(qr_router)
 app.include_router(gym_config_router)
 app.include_router(assessments_router)
 app.include_router(analytics_router)
+app.include_router(whatsapp_router)
 
 
 

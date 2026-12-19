@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, logout } from '../services/api.js';
 import { useModal } from '../components/ModalProvider.jsx';
 import { markDashboardMounted, markBootstrapStart, markBootstrapDone, logBgPrefetch } from '../utils/perfTracker.js';
-import { Menu, X, Copy, Download, ChevronDown, ChevronUp, AlertTriangle, ShieldAlert, Loader2, FileText, ExternalLink, Shield, User, DollarSign, Dumbbell, Sliders, Lock } from "lucide-react";
+import { Menu, X, Copy, Download, ChevronDown, ChevronUp, AlertTriangle, ShieldAlert, Loader2, FileText, ExternalLink, Shield, User, DollarSign, Dumbbell, Sliders, Lock, MessageCircle } from "lucide-react";
 import CoachOnboardingTour from '../components/CoachOnboardingTour.jsx';
 import DiscomfortAlertBanner from '../components/DiscomfortAlertBanner.jsx';
 import { DEMO_STUDENT_ID, DEMO_STUDENT_CARD, DEMO_ROUTINE_CARD } from '../utils/onboardingDemoData.js';
@@ -17,6 +17,7 @@ const TutorialPanel = React.lazy(() => import('../components/TutorialPanel.jsx')
 const ImportRoutineModal = React.lazy(() => import('../components/ImportRoutineModal.jsx'));
 const GymConfigPanel = React.lazy(() => import('../components/GymConfigPanel.jsx'));
 const AssessmentConfigPanel = React.lazy(() => import('../components/AssessmentConfigPanel.jsx'));
+const WhatsAppConfigPanel = React.lazy(() => import('../components/WhatsAppConfigPanel.jsx'));
 
 const ModuleLoader = () => (
   <div className="p-8 text-center text-xs text-zinc-400 font-semibold uppercase tracking-widest animate-pulse">
@@ -1459,6 +1460,27 @@ export default function CoachDashboard() {
                 <div className="p-4 pt-2 border-t border-zinc-800/70">
                   <SafeSuspense>
                     <GymConfigPanel />
+                  </SafeSuspense>
+                </div>
+              )}
+            </div>
+
+            {/* ACORDEÓN: RECORDATORIOS AUTOMÁTICOS WHATSAPP */}
+            <div className="border border-zinc-800 rounded-xl bg-zinc-900/40 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setProfileSection(profileSection === 'whatsapp' ? null : 'whatsapp')}
+                className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-zinc-800/40 transition-colors"
+              >
+                <span className="flex items-center gap-2.5 text-sm font-bold text-zinc-100">
+                  <MessageCircle className="w-4 h-4 text-[#25D366]" /> Recordatorios Automáticos WhatsApp
+                </span>
+                {profileSection === 'whatsapp' ? <ChevronUp className="w-4 h-4 text-zinc-400" /> : <ChevronDown className="w-4 h-4 text-zinc-400" />}
+              </button>
+              {profileSection === 'whatsapp' && (
+                <div className="p-4 pt-2 border-t border-zinc-800/70">
+                  <SafeSuspense>
+                    <WhatsAppConfigPanel modal={modal} />
                   </SafeSuspense>
                 </div>
               )}

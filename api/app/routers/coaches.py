@@ -910,6 +910,26 @@ def get_payments_status(
     
     pagos_dict = {str(p.id_alumno): p for p in pagos}
     
+    wa_logs = db.query(models.WhatsAppRecordatorioLog).filter(
+        models.WhatsAppRecordatorioLog.id_entrenador == current_user.id_usuario,
+        models.WhatsAppRecordatorioLog.anio_mes == anio_mes
+    ).order_by(models.WhatsAppRecordatorioLog.fecha_envio.desc()).all()
+    
+    wa_latest_dict = {}
+    wa_count_dict = {}
+    for lg in wa_logs:
+        aid = str(lg.id_alumno)
+        wa_count_dict[aid] = wa_count_dict.get(aid, 0) + 1
+        if aid not in wa_latest_dict:
+            wa_latest_dict[aid] = {
+                "id_log": str(lg.id_log),
+                "tipo_regla": lg.tipo_regla,
+                "origen": lg.origen,
+                "estado": lg.estado,
+                "error_detalle": lg.error_detalle,
+                "fecha_envio": lg.fecha_envio.isoformat() if lg.fecha_envio else None,
+            }
+    
     ahora = datetime.utcnow()
     
     result = []
@@ -939,7 +959,9 @@ def get_payments_status(
             "clases_restantes": al.clases_restantes,
             "clases_compradas": al.clases_compradas,
             "gym_paquete_id": al.gym_paquete_id,
-            "clases_usadas_total": al.clases_usadas_total
+            "clases_usadas_total": al.clases_usadas_total,
+            "ultimo_recordatorio_wa": wa_latest_dict.get(str(al.id_usuario)),
+            "cantidad_recordatorios_wa": wa_count_dict.get(str(al.id_usuario), 0),
         })
         
     return result
