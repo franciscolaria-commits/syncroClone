@@ -111,6 +111,9 @@ async def send_test_whatsapp(
     coach = _require_coach(current_user, db)
     phone = (payload.telefono or current_user.telefono or "").strip()
     if not phone:
+        status_info = await asyncio.to_thread(get_session_status_sync, str(coach.id_usuario))
+        phone = (status_info.get("phone_number") or "").strip()
+    if not phone:
         raise HTTPException(status_code=400, detail="Ingresá un número de teléfono o configuralo en tu perfil.")
 
     message = payload.mensaje or (
