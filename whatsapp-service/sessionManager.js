@@ -215,22 +215,33 @@ class SessionManager {
     }
 
     const jid = `${phone}@s.whatsapp.net`;
-    const check = await state.socket.onWhatsApp(jid);
-    const targetJid = check && check[0]?.exists ? check[0].jid : null;
+    const ownPhone = state.phoneNumber ? normalizePhone(state.phoneNumber) : null;
+    let targetJid = jid;
 
-    if (!targetJid) {
-      const err = new Error(`El número ${phone} no está registrado en WhatsApp.`);
-      err.code = 'NOT_ON_WHATSAPP';
-      throw err;
+    // Si es un envío a otro número, verificar con onWhatsApp; si es al propio número, enviar directo al JID propio
+    if (!ownPhone || phone !== ownPhone) {
+      const check = await state.socket.onWhatsApp(jid);
+      targetJid = check && check[0]?.exists ? check[0].jid : null;
+
+      if (!targetJid) {
+        const err = new Error(`El número ${phone} no está registrado en WhatsApp.`);
+        err.code = 'NOT_ON_WHATSAPP';
+        throw err;
+      }
     }
 
-    const result = await state.socket.sendMessage(targetJid, { text: String(text) });
-    return {
-      ok: true,
-      message_id: result?.key?.id || null,
-      phone,
-      jid: targetJid,
-    };
+    try {
+      const result = await state.socket.sendMessage(targetJid, { text: String(text) });
+      return {
+        ok: true,
+        message_id: result?.key?.id || null,
+        phone,
+        jid: targetJid,
+      };
+    } catch (err) {
+      console.error(`[WA] Error enviando mensaje a ${targetJid} (coach ${coachId}):`, err);
+      throw err;
+    }
   }
 
   async disconnectSession(coachId) {
