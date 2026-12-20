@@ -367,6 +367,15 @@ export default function FinancesPanel({ students, api, loadStudents, modal, prof
     }
   };
 
+  const formatDueDate = (iso) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    const day = String(d.getUTCDate()).padStart(2, '0');
+    const month = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const year = d.getUTCFullYear();
+    return `${day}/${month}/${year}`;
+  };
+
   const formatShortDate = (iso) => {
     if (!iso) return '';
     const d = new Date(iso);
@@ -710,16 +719,19 @@ export default function FinancesPanel({ students, api, loadStudents, modal, prof
                         <span className="text-red-400">Pendiente</span>
                       )}
                       
-                      {!p.pagado && p.dias_para_vencer !== null && (
+                      {p.tipo_membresia !== 'por_clases' && p.dias_para_vencer !== null && p.dias_para_vencer !== undefined && (
                         <span className={`text-xs px-2 py-0.5 rounded-full ${
+                          p.pagado ? 'bg-emerald-500/10 text-emerald-300/80 border border-emerald-500/20' :
                           p.dias_para_vencer < 0 ? 'bg-red-500/20 text-red-400' : 
                           p.dias_para_vencer === 0 ? 'bg-orange-500/20 text-orange-400' : 
                           p.dias_para_vencer <= 2 ? 'bg-yellow-500/20 text-yellow-400' : 
-                          'bg-zinc-800 text-zinc-400'
+                          'bg-zinc-800 text-zinc-300'
                         }`}>
-                          {p.dias_para_vencer < 0 ? `Vencido hace ${Math.abs(p.dias_para_vencer)} días` : 
-                           p.dias_para_vencer === 0 ? 'Vence hoy' : 
-                           `Vence en ${p.dias_para_vencer} días`}
+                          {p.dias_para_vencer < 0
+                            ? `Vencido hace ${Math.abs(p.dias_para_vencer)} ${Math.abs(p.dias_para_vencer) === 1 ? 'día' : 'días'}`
+                            : p.dias_para_vencer === 0
+                            ? 'Vence hoy'
+                            : `Faltan ${p.dias_para_vencer} ${p.dias_para_vencer === 1 ? 'día' : 'días'}`}
                         </span>
                       )}
                       
@@ -781,10 +793,18 @@ export default function FinancesPanel({ students, api, loadStudents, modal, prof
                           Pagó el {new Date(p.pago.fecha_pago).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })}
                         </span>
                       )}
-                      {profile?.config_vencimiento_tipo === "fijo_por_alumno" && p.fecha_vencimiento_pago && (
-                        <span className="text-xs text-zinc-500">
-                          Vence los días {new Date(p.fecha_vencimiento_pago).getUTCDate()} de cada mes
-                        </span>
+                      {p.tipo_membresia !== 'por_clases' && (
+                        p.fecha_vencimiento_pago ? (
+                          <span className={`text-xs ${!p.pagado && p.dias_para_vencer < 0 ? 'text-red-400/90' : 'text-zinc-400'}`}>
+                            {p.pagado ? 'Próximo vencimiento' : 'Vencimiento'}:{' '}
+                            <span className="font-semibold text-zinc-200">{formatDueDate(p.fecha_vencimiento_pago)}</span>
+                            {profile?.config_vencimiento_tipo === "fijo_por_alumno" && (
+                              <span className="text-zinc-500"> (día {new Date(p.fecha_vencimiento_pago).getUTCDate()} de cada mes)</span>
+                            )}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-zinc-500">Sin fecha de vencimiento asignada</span>
+                        )
                       )}
                     </div>
                   </div>
