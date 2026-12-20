@@ -1155,8 +1155,22 @@ def update_payment_date(
     if not alumno:
         raise HTTPException(status_code=404, detail="Alumno no encontrado")
         
+    if data.fecha_vencimiento_pago:
+        try:
+            parsed = datetime.strptime(data.fecha_vencimiento_pago.strip()[:10], "%Y-%m-%d")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Formato de fecha inválido. Usá YYYY-MM-DD.")
+        alumno.fecha_vencimiento_pago = parsed.replace(hour=0, minute=0, second=0, microsecond=0)
+        db.commit()
+        return {"status": "ok", "fecha_vencimiento_pago": alumno.fecha_vencimiento_pago}
+
+    if data.dia_vencimiento_personalizado is None:
+        raise HTTPException(status_code=400, detail="Debes enviar fecha_vencimiento_pago o dia_vencimiento_personalizado.")
+
     hoy = datetime.utcnow()
     dia = data.dia_vencimiento_personalizado
+    if dia < 1 or dia > 31:
+        raise HTTPException(status_code=400, detail="El día debe estar entre 1 y 31.")
     
     mes = hoy.month
     anio = hoy.year

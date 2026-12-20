@@ -1466,7 +1466,7 @@ export default function CoachDashboard() {
             </div>
 
             {/* ACORDEÓN: RECORDATORIOS AUTOMÁTICOS WHATSAPP */}
-            <div className="border border-zinc-800 rounded-xl bg-zinc-900/40 overflow-hidden">
+            <div data-tour="profile-whatsapp" className="border border-zinc-800 rounded-xl bg-zinc-900/40 overflow-hidden">
               <button
                 type="button"
                 onClick={() => setProfileSection(profileSection === 'whatsapp' ? null : 'whatsapp')}

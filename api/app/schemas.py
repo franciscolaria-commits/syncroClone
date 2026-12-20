@@ -199,6 +199,7 @@ class AlumnoListOut(AlumnoBase):
 
 class UpdatePaymentDate(BaseModel):
     dia_vencimiento_personalizado: Optional[int] = None
+    fecha_vencimiento_pago: Optional[str] = None  # YYYY-MM-DD
 
 class StudentProfileUpdate(BaseModel):
     telefono: Optional[str] = None

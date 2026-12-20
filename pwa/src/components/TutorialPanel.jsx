@@ -271,17 +271,32 @@ export default function TutorialPanel({ userType = 'coach', onStartInteractiveTo
                     En tu <strong className="text-blue-400">Perfil</strong>, podés configurar cómo se comportan los nuevos alumnos:
                   </p>
                   
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="bg-zinc-950/50 p-3 rounded-lg border border-zinc-800">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="bg-zinc-950/50 p-3.5 rounded-lg border border-zinc-800">
                       <span className="text-xs font-bold text-zinc-200 block mb-1">Estado Inicial</span>
-                      <p className="text-xs text-zinc-500">Podés hacer que entren <strong>Activos</strong> directo a la app, o que entren <strong>Suspendidos</strong> y no puedan hacer nada hasta que vos los habilites (ideal si cobrás por adelantado).</p>
+                      <p className="text-xs text-zinc-500 leading-relaxed">Podés hacer que entren <strong>Activos</strong> directo a la app, o que entren <strong>Suspendidos</strong> y no puedan hacer nada hasta que vos los habilites (ideal si cobrás por adelantado).</p>
                     </div>
-                    <div className="bg-zinc-950/50 p-3 rounded-lg border border-zinc-800">
-                      <span className="text-xs font-bold text-zinc-200 block mb-1">Tipos de Vencimiento</span>
-                      <ul className="text-xs text-zinc-500 space-y-1 list-disc pl-4">
-                        <li><strong>Individual:</strong> Vence 30 días exactos después de que pagan.</li>
-                        <li><strong>Fijo para todos:</strong> Ej. Todos pagan el día 10.</li>
-                        <li><strong>Día distinto:</strong> Cada alumno tiene su propio día fijo en el mes.</li>
+                    <div className="bg-zinc-950/50 p-3.5 rounded-lg border border-zinc-800">
+                      <span className="text-xs font-bold text-zinc-200 block mb-1">¿El alumno elige su fecha de vencimiento?</span>
+                      <p className="text-xs text-zinc-500 leading-relaxed"><strong>No.</strong> El alumno nunca escribe su fecha de vencimiento al registrarse. El sistema la calcula automáticamente según tu tipo de cuenta y regla de cobro (o vos la asignás con el lápiz en Finanzas).</p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                    <div className="bg-zinc-950/50 p-4 rounded-lg border border-blue-500/20">
+                      <span className="text-xs font-bold text-blue-400 block mb-2">Cuenta Estándar (Personal Trainer)</span>
+                      <ul className="text-xs text-zinc-400 space-y-1.5 list-disc pl-4 leading-relaxed">
+                        <li><strong>Individual (por defecto):</strong> al registrarse, se le asigna automáticamente <strong>hoy + 30 días</strong>.</li>
+                        <li><strong>Fijo para todos:</strong> ej. día 10; se le asigna ese día del mes actual (o del mes siguiente si ya pasó).</li>
+                        <li><strong>Día distinto por alumno:</strong> arranca <strong>vacía</strong> hasta que vos se la asignes al activarlo o con el lápiz en Finanzas.</li>
+                      </ul>
+                    </div>
+                    <div className="bg-zinc-950/50 p-4 rounded-lg border border-emerald-500/20">
+                      <span className="text-xs font-bold text-emerald-400 block mb-2">Modo Gimnasio — Pase Libre</span>
+                      <ul className="text-xs text-zinc-400 space-y-1.5 list-disc pl-4 leading-relaxed">
+                        <li><strong>Individual:</strong> a diferencia del modo Estándar, al registrarse <strong>NO se asigna fecha automáticamente</strong> (arranca vacía). Recién se le asigna <strong>hoy + 30 días</strong> cuando marcás el primer pago o cuando vos cargás la fecha con el lápiz en Finanzas.</li>
+                        <li><strong>Fijo para todos:</strong> se asigna automáticamente el día fijo configurado.</li>
+                        <li><strong>Día distinto por alumno:</strong> arranca <strong>vacía</strong> hasta que vos la asignes.</li>
                       </ul>
                     </div>
                   </div>
@@ -306,7 +321,15 @@ export default function TutorialPanel({ userType = 'coach', onStartInteractiveTo
                     </li>
                     <li className="flex gap-2">
                       <Check className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" /> 
-                      <span><strong>Cambiar Día de Cobro:</strong> Si configuraste "Día distinto por alumno", verás un <strong className="text-emerald-400">icono de un lápiz</strong> al lado del monto para asignarle o cambiarle el día exacto de pago (del 1 al 31).</span>
+                      <span><strong>Editar Fecha de Vencimiento (icono del lápiz):</strong> Para todos los alumnos <strong>Estándar</strong> y <strong>Pase Libre</strong> (sin importar la regla de cobro), verás un <strong className="text-emerald-400">icono de un lápiz</strong> en la fila de acciones para asignar o modificar la fecha exacta de vencimiento. Para alumnos <strong>Por Clases</strong>, el lápiz sirve para ajustar las clases restantes.</span>
+                    </li>
+                    <li className="flex gap-2">
+                      <Check className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" /> 
+                      <span><strong>Fechas y Días Restantes siempre visibles:</strong> En cada fila de <strong>Estándar</strong> y <strong>Pase Libre</strong> siempre ves la fecha exacta de vencimiento y cuántos días faltan o hace cuánto venció (incluso si ya pagó, para ver su próximo vencimiento).</span>
+                    </li>
+                    <li className="flex gap-2">
+                      <Check className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" /> 
+                      <span><strong>Recordatorios Automáticos de WhatsApp:</strong> Vinculá tu WhatsApp por QR en <strong>Perfil → Recordatorios Automáticos WhatsApp</strong>. Podés activar avisos antes del vencimiento, el mismo día, y/o días después si no pagó (y por pocas/0 clases en Gimnasio), editar plantillas con variables y ver en Finanzas el badge <strong>Avisado · Auto / Manual</strong> con historial y filtro.</span>
                     </li>
                     <li className="flex gap-2">
                       <Check className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" /> 
@@ -358,7 +381,7 @@ export default function TutorialPanel({ userType = 'coach', onStartInteractiveTo
                       Pase Libre
                     </h5>
                     <p className="text-xs text-zinc-400 leading-relaxed">
-                      Tus alumnos podrán asistir ilimitadamente. Solo deben registrar su asistencia escaneando el QR, pero no se les descontará nada. El vencimiento se controla de la misma forma que en el modo estándar (por mes).
+                      Tus alumnos podrán asistir ilimitadamente. Solo deben registrar su asistencia escaneando el QR, pero no se les descontará nada. En modo <strong>Fijo</strong> la fecha se asigna sola; en <strong>Individual</strong> o <strong>Día distinto</strong> arranca vacía al registrarse y se completa al marcar el primer pago o con el <strong>lápiz</strong> en Finanzas.
                     </p>
                   </div>
                   <div className="bg-zinc-950/50 p-4 rounded-xl border border-zinc-800 flex flex-col gap-2">
