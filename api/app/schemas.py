@@ -162,6 +162,9 @@ class AlumnoOut(AlumnoBase):
     clases_compradas: Optional[int] = None
     gym_paquete_id: Optional[str] = None
     clases_usadas_total: Optional[int] = None
+    # WhatsApp reminder status
+    ultimo_recordatorio_wa: Optional[dict] = None
+    cantidad_recordatorios_wa: int = 0
     clases_restantes: Optional[int] = None
     vencimiento_estimado_clases: Optional[datetime] = None
 
@@ -185,6 +188,9 @@ class AlumnoListOut(AlumnoBase):
     clases_compradas: Optional[int] = None
     gym_paquete_id: Optional[str] = None
     clases_usadas_total: Optional[int] = None
+    # WhatsApp reminder status
+    ultimo_recordatorio_wa: Optional[dict] = None
+    cantidad_recordatorios_wa: int = 0
     clases_restantes: Optional[int] = None
     vencimiento_estimado_clases: Optional[datetime] = None
 
@@ -586,6 +592,9 @@ class EstadoPagoAlumnoResponse(BaseModel):
     clases_compradas: Optional[int] = None
     gym_paquete_id: Optional[str] = None
     clases_usadas_total: Optional[int] = None
+    # WhatsApp reminder status
+    ultimo_recordatorio_wa: Optional[dict] = None
+    cantidad_recordatorios_wa: int = 0
 
 class CoachFinanceSummary(BaseModel):
     ingreso_real_mes: float
