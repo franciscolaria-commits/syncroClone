@@ -7,6 +7,7 @@ const {
   useMultiFileAuthState,
   DisconnectReason,
   fetchLatestBaileysVersion,
+  jidNormalizedUser,
 } = require('@whiskeysockets/baileys');
 
 const SESSIONS_DIR = process.env.SESSIONS_DIR
@@ -214,14 +215,16 @@ class SessionManager {
       throw err;
     }
 
-    const jid = `${phone}@s.whatsapp.net`;
+    const jid = jidNormalizedUser(`${phone}@s.whatsapp.net`);
     const ownPhone = state.phoneNumber ? normalizePhone(state.phoneNumber) : null;
     let targetJid = jid;
 
-    // Si es un envío a otro número, verificar con onWhatsApp; si es al propio número, enviar directo al JID propio
-    if (!ownPhone || phone !== ownPhone) {
+    // Si es el propio número y Baileys conoce el JID/LID de la sesión, normalizarlo
+    if (ownPhone && phone === ownPhone && state.socket.user?.id) {
+      targetJid = jidNormalizedUser(state.socket.user.id);
+    } else {
       const check = await state.socket.onWhatsApp(jid);
-      targetJid = check && check[0]?.exists ? check[0].jid : null;
+      targetJid = check && check[0]?.exists ? jidNormalizedUser(check[0].jid) : null;
 
       if (!targetJid) {
         const err = new Error(`El número ${phone} no está registrado en WhatsApp.`);
