@@ -19,12 +19,21 @@ function requireApiKey(req, res, next) {
 }
 
 app.get('/health', (_req, res) => {
-  res.json({ status: 'ok', service: 'syncro-whatsapp-service' });
+  res.json({
+    status: 'ok',
+    service: 'syncro-whatsapp-service',
+    storage: manager.isUsingDatabase() ? 'postgres' : 'filesystem',
+  });
 });
 
-app.get('/sessions/:coachId/status', requireApiKey, (req, res) => {
+app.get('/sessions/:coachId/status', requireApiKey, async (req, res) => {
   const { coachId } = req.params;
-  res.json(manager.getStatus(coachId));
+  try {
+    const status = await manager.waitUntilSettled(coachId, 8000);
+    res.json(status);
+  } catch (_) {
+    res.json(manager.getStatus(coachId));
+  }
 });
 
 app.post('/sessions/:coachId/connect', requireApiKey, async (req, res) => {
@@ -76,6 +85,10 @@ app.post('/sessions/:coachId/send', requireApiKey, async (req, res) => {
 });
 
 app.listen(PORT, async () => {
-  console.log(`[WA] syncro-whatsapp-service escuchando en http://localhost:${PORT}`);
+  console.log(
+    `[WA] syncro-whatsapp-service escuchando en http://localhost:${PORT} (storage=${
+      manager.isUsingDatabase() ? 'postgres' : 'filesystem'
+    })`
+  );
   await manager.restoreExistingSessions();
 });

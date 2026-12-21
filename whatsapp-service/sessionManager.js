@@ -9,6 +9,13 @@ const {
   fetchLatestBaileysVersion,
   jidNormalizedUser,
 } = require('@whiskeysockets/baileys');
+const {
+  getPool,
+  ensureAuthTable,
+  listSavedCoachIds,
+  deleteCoachSession,
+  usePostgresAuthState,
+} = require('./postgresAuthState');
 
 const SESSIONS_DIR = process.env.SESSIONS_DIR
   ? path.resolve(process.env.SESSIONS_DIR)
@@ -28,26 +35,32 @@ function normalizePhone(rawPhone) {
   let digits = String(rawPhone || '').replace(/\D/g, '');
   if (!digits) return null;
 
-  // Remove leading 00 international prefix
   if (digits.startsWith('00')) {
     digits = digits.slice(2);
   }
 
-  // Argentina: local 10 digits (area + number) -> 549 + digits
   if (digits.length === 10 && !digits.startsWith('54')) {
     digits = `549${digits}`;
   } else if (digits.startsWith('54') && !digits.startsWith('549') && digits.length === 12) {
-    // 54 + 10 digits -> 549 + 10 digits (mobile)
     digits = `549${digits.slice(2)}`;
   }
 
   return digits;
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 class SessionManager {
   constructor() {
     /** @type {Map<string, object>} */
     this.sessions = new Map();
+    this.restorePromise = null;
+  }
+
+  isUsingDatabase() {
+    return Boolean(getPool());
   }
 
   _getSessionDir(coachId) {
@@ -66,6 +79,7 @@ class SessionManager {
         lastError: null,
         reconnectAttempts: 0,
         manualDisconnect: false,
+        hasRegisteredCreds: false,
       });
     }
     return this.sessions.get(coachId);
@@ -79,6 +93,7 @@ class SessionManager {
         qr_base64: null,
         phone_number: null,
         last_error: null,
+        storage: this.isUsingDatabase() ? 'postgres' : 'filesystem',
       };
     }
     return {
@@ -86,7 +101,59 @@ class SessionManager {
       qr_base64: state.status === 'qr_ready' ? state.qrBase64 : null,
       phone_number: state.phoneNumber,
       last_error: state.lastError,
+      storage: this.isUsingDatabase() ? 'postgres' : 'filesystem',
     };
+  }
+
+  /**
+   * Espera brevemente si el contenedor recién despertó (cold start en Render Free)
+   * y una sesión con credenciales ya registradas en PostgreSQL está reconectando.
+   */
+  async waitUntilSettled(coachId, timeoutMs = 10000) {
+    if (this.restorePromise) {
+      try {
+        await Promise.race([this.restorePromise, sleep(3000)]);
+      } catch (_) {
+        // ignore
+      }
+    }
+
+    const state = this.sessions.get(coachId);
+    if (!state || !state.hasRegisteredCreds || state.status !== 'connecting') {
+      return this.getStatus(coachId);
+    }
+
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      if (state.status !== 'connecting') break;
+      await sleep(250);
+    }
+    return this.getStatus(coachId);
+  }
+
+  async _loadAuthState(coachId) {
+    if (this.isUsingDatabase()) {
+      return usePostgresAuthState(coachId);
+    }
+    const sessionDir = this._getSessionDir(coachId);
+    if (!fs.existsSync(sessionDir)) {
+      fs.mkdirSync(sessionDir, { recursive: true });
+    }
+    return useMultiFileAuthState(sessionDir);
+  }
+
+  async _clearPersistedSession(coachId) {
+    if (this.isUsingDatabase()) {
+      try {
+        await deleteCoachSession(coachId);
+      } catch (err) {
+        console.error(`[WA-DB] Error eliminando sesión de ${coachId} en PostgreSQL:`, err.message);
+      }
+    }
+    const dir = this._getSessionDir(coachId);
+    if (fs.existsSync(dir)) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   }
 
   async initSession(coachId) {
@@ -111,12 +178,12 @@ class SessionManager {
     state.lastError = null;
     state.qrBase64 = null;
 
-    const sessionDir = this._getSessionDir(coachId);
-    if (!fs.existsSync(sessionDir)) {
-      fs.mkdirSync(sessionDir, { recursive: true });
+    const { state: authState, saveCreds } = await this._loadAuthState(coachId);
+    state.hasRegisteredCreds = Boolean(authState?.creds?.me?.id || authState?.creds?.registered);
+    if (authState?.creds?.me?.id && !state.phoneNumber) {
+      state.phoneNumber = String(authState.creds.me.id).split(':')[0].split('@')[0] || null;
     }
 
-    const { state: authState, saveCreds } = await useMultiFileAuthState(sessionDir);
     let version;
     try {
       const latest = await fetchLatestBaileysVersion();
@@ -136,7 +203,16 @@ class SessionManager {
 
     state.socket = socket;
 
-    socket.ev.on('creds.update', saveCreds);
+    socket.ev.on('creds.update', async () => {
+      try {
+        await saveCreds();
+        if (authState?.creds?.me?.id) {
+          state.hasRegisteredCreds = true;
+        }
+      } catch (err) {
+        console.error(`[WA] Error guardando creds para ${coachId}:`, err.message);
+      }
+    });
 
     socket.ev.on('connection.update', async (update) => {
       const { connection, lastDisconnect, qr } = update;
@@ -156,9 +232,14 @@ class SessionManager {
         state.qrBase64 = null;
         state.lastError = null;
         state.reconnectAttempts = 0;
-        const rawId = socket.user?.id || '';
+        state.hasRegisteredCreds = true;
+        const rawId = socket.user?.id || authState?.creds?.me?.id || '';
         state.phoneNumber = rawId.split(':')[0].split('@')[0] || null;
-        console.log(`[WA] Sesión conectada para entrenador ${coachId} (${state.phoneNumber || 'desconocido'})`);
+        console.log(
+          `[WA] Sesión conectada para entrenador ${coachId} (${state.phoneNumber || 'desconocido'}) [storage=${
+            this.isUsingDatabase() ? 'postgres' : 'filesystem'
+          }]`
+        );
       }
 
       if (connection === 'close') {
@@ -172,16 +253,17 @@ class SessionManager {
         if (state.manualDisconnect || isLoggedOut) {
           state.status = 'disconnected';
           state.phoneNumber = null;
+          state.hasRegisteredCreds = false;
           state.lastError = isLoggedOut ? 'Sesión cerrada desde el teléfono.' : null;
-          this._clearSessionFiles(coachId);
+          await this._clearPersistedSession(coachId);
           return;
         }
 
-        // Auto-reconnect with bounded backoff
-        if (state.reconnectAttempts < 5) {
+        // Auto-reconnect with bounded backoff (sin borrar credenciales de PostgreSQL)
+        if (state.reconnectAttempts < 8) {
           state.reconnectAttempts += 1;
           state.status = 'connecting';
-          const delayMs = Math.min(3000 * state.reconnectAttempts, 15000);
+          const delayMs = Math.min(2500 * state.reconnectAttempts, 15000);
           setTimeout(() => {
             if (!state.manualDisconnect) {
               this.initSession(coachId).catch((err) => {
@@ -192,7 +274,7 @@ class SessionManager {
           }, delayMs);
         } else {
           state.status = 'disconnected';
-          state.lastError = 'No se pudo reconectar tras varios intentos. Volvé a escanear el QR.';
+          state.lastError = 'No se pudo reconectar tras varios intentos. Tocá actualizar o revinculá si cerraste sesión.';
         }
       }
     });
@@ -201,7 +283,19 @@ class SessionManager {
   }
 
   async sendMessage(coachId, rawPhone, text) {
-    const state = this.sessions.get(coachId);
+    await this.waitUntilSettled(coachId, 10000);
+    let state = this.sessions.get(coachId);
+
+    // Si hay credenciales en PostgreSQL pero la sesión quedó en disconnected por hipo de red, intentar levantarla una vez
+    if ((!state || state.status === 'disconnected') && this.isUsingDatabase()) {
+      const savedIds = await listSavedCoachIds().catch(() => []);
+      if (savedIds.includes(coachId)) {
+        await this.initSession(coachId);
+        await this.waitUntilSettled(coachId, 10000);
+        state = this.sessions.get(coachId);
+      }
+    }
+
     if (!state || state.status !== 'connected' || !state.socket) {
       const err = new Error('SESSION_DISCONNECTED');
       err.code = 'SESSION_DISCONNECTED';
@@ -219,7 +313,6 @@ class SessionManager {
     const ownPhone = state.phoneNumber ? normalizePhone(state.phoneNumber) : null;
     let targetJid = jid;
 
-    // Si es el propio número y Baileys conoce el JID/LID de la sesión, normalizarlo
     if (ownPhone && phone === ownPhone && state.socket.user?.id) {
       targetJid = jidNormalizedUser(state.socket.user.id);
     } else {
@@ -251,6 +344,7 @@ class SessionManager {
     const state = this.sessions.get(coachId);
     if (state) {
       state.manualDisconnect = true;
+      state.hasRegisteredCreds = false;
       if (state.socket) {
         try {
           await state.socket.logout();
@@ -269,31 +363,48 @@ class SessionManager {
       state.lastError = null;
       state.reconnectAttempts = 0;
     }
-    this._clearSessionFiles(coachId);
+    await this._clearPersistedSession(coachId);
     return this.getStatus(coachId);
   }
 
-  _clearSessionFiles(coachId) {
-    const dir = this._getSessionDir(coachId);
-    if (fs.existsSync(dir)) {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
-  }
-
   async restoreExistingSessions() {
-    if (!fs.existsSync(SESSIONS_DIR)) return;
-    const entries = fs.readdirSync(SESSIONS_DIR, { withFileTypes: true });
-    for (const entry of entries) {
-      if (entry.isDirectory()) {
-        const credsPath = path.join(SESSIONS_DIR, entry.name, 'creds.json');
-        if (fs.existsSync(credsPath)) {
-          console.log(`[WA] Restaurando sesión existente: ${entry.name}`);
-          this.initSession(entry.name).catch((err) => {
-            console.error(`[WA] Error restaurando sesión ${entry.name}:`, err.message);
-          });
+    const run = async () => {
+      if (this.isUsingDatabase()) {
+        try {
+          await ensureAuthTable();
+          const coachIds = await listSavedCoachIds();
+          console.log(`[WA-DB] PostgreSQL activo. Sesiones encontradas para restaurar: ${coachIds.length}`);
+          for (const coachId of coachIds) {
+            console.log(`[WA-DB] Restaurando sesión desde PostgreSQL: ${coachId}`);
+            this.initSession(coachId).catch((err) => {
+              console.error(`[WA-DB] Error restaurando sesión ${coachId}:`, err.message);
+            });
+          }
+          return;
+        } catch (err) {
+          console.error('[WA-DB] Error consultando PostgreSQL al restaurar sesiones:', err.message);
         }
       }
-    }
+
+      if (!fs.existsSync(SESSIONS_DIR)) return;
+      const entries = fs.readdirSync(SESSIONS_DIR, { withFileTypes: true });
+      for (const entry of entries) {
+        if (entry.isDirectory()) {
+          const credsPath = path.join(SESSIONS_DIR, entry.name, 'creds.json');
+          if (fs.existsSync(credsPath)) {
+            console.log(`[WA] Restaurando sesión desde disco: ${entry.name}`);
+            this.initSession(entry.name).catch((err) => {
+              console.error(`[WA] Error restaurando sesión ${entry.name}:`, err.message);
+            });
+          }
+        }
+      }
+    };
+
+    this.restorePromise = run().finally(() => {
+      this.restorePromise = null;
+    });
+    return this.restorePromise;
   }
 }
 

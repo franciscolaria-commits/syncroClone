@@ -5,12 +5,14 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "dev": "node --watch index.js"
+    "dev": "node --watch index.js",
+    "test": "node test_postgres_auth.js"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "latest",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "pg": "^8.13.3",
     "pino": "^9.6.0",
     "qrcode": "^1.5.4"
   },

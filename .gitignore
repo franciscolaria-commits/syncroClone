@@ -57,6 +57,7 @@ yarn-error.log*
 pnpm-debug.log*
 pwa/dist/
 pwa/dist-ssr/
+whatsapp-service/sessions/
 
 # OS generated files
 .DS_Store
