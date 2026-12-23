@@ -338,6 +338,29 @@ export default function TutorialPanel({ userType = 'coach', onStartInteractiveTo
                   </ul>
                 </div>
 
+                {/* Aviso y buenas prácticas sobre WhatsApp automático ($0/mes) */}
+                <div className="bg-amber-500/5 border border-amber-500/25 rounded-xl p-5 space-y-3">
+                  <h4 className="font-bold text-amber-300 flex items-center gap-2 text-sm sm:text-base">
+                    <AlertCircle className="w-4 h-4 text-amber-400 flex-shrink-0" />
+                    Recordatorios Automáticos por WhatsApp: cómo funcionan y buenas prácticas
+                  </h4>
+                  <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+                    Para mantener esta función a <strong className="text-emerald-400">costo $0</strong> (sin cobrarte extra por mensaje ni depender de la API paga de Meta), la vinculación por QR utiliza un protocolo de sesión vinculada similar a <strong>WhatsApp Web</strong>.
+                  </p>
+                  <p className="text-xs text-zinc-400 leading-relaxed">
+                    <strong>¿Qué tenés que saber?</strong> Al no ser la API oficial paga de WhatsApp Business, existe un riesgo bajo de que WhatsApp limite o suspenda temporalmente una cuenta si detecta comportamiento parecido a spam. Con un uso normal (alumnos reales que ya te conocen y pocos mensajes al día) el riesgo es muy bajo, y Syncro ya incluye protecciones automáticas: <strong>pausas aleatorias de 5 a 12 segundos</strong> entre cada envío y <strong>deduplicación</strong> para no repetir avisos en el mismo ciclo.
+                  </p>
+                  <ul className="text-xs text-zinc-300 space-y-1.5 list-disc pl-5 leading-relaxed">
+                    <li><strong>Usá tu número habitual:</strong> evitá chips recién comprados sin historial de chats.</li>
+                    <li><strong>Escribí mensajes naturales y cortos:</strong> aprovechá variables como <code>{'{nombre}'}</code> y <code>{'{vencimiento}'}</code> para que cada mensaje sea distinto, y evitá incluir enlaces sospechosos.</li>
+                    <li><strong>Enviá solo a tus alumnos:</strong> idealmente a personas que ya tengan una conversación previa con vos.</li>
+                    <li><strong>Es 100% opcional:</strong> si preferís no vincular tu WhatsApp por QR, siempre podés usar el botón manual (abre <code>wa.me</code>) o los recordatorios por correo electrónico.</li>
+                  </ul>
+                  <p className="text-[11px] text-zinc-500 leading-relaxed pt-1 border-t border-amber-500/15">
+                    Al activar y vincular voluntariamente tu WhatsApp en Syncro, aceptás estas condiciones y los posibles riesgos asociados conforme a nuestros Términos y Condiciones.
+                  </p>
+                </div>
+
               </div>
             )}
           </div>
