@@ -35,15 +35,23 @@ export default function WorkoutBuilder({ initialData, highlightExerciseId, onClo
     if (!initialData?.dias) return false;
     return initialData.dias.some(d =>
       (d.ejercicios || []).some(ex =>
-        (ex.series_aproximacion && ex.series_aproximacion > 0) ||
-        !!ex.tipo_intensidad ||
-        !!ex.reps_min ||
-        !!ex.reps_max
+        (ex.series_aproximacion && Number(ex.series_aproximacion) > 0) ||
+        Boolean(ex.detalle_aproximacion && String(ex.detalle_aproximacion).trim()) ||
+        Boolean(ex.tipo_intensidad) ||
+        (ex.valor_intensidad_objetivo !== null && ex.valor_intensidad_objetivo !== undefined && ex.valor_intensidad_objetivo !== '') ||
+        (ex.reps_min !== null && ex.reps_min !== undefined && ex.reps_min !== '') ||
+        (ex.reps_max !== null && ex.reps_max !== undefined && ex.reps_max !== '')
       )
     );
   }, [initialData]);
 
   const [advancedMode, setAdvancedMode] = useState(hasAdvancedInInitial);
+
+  useEffect(() => {
+    if (hasAdvancedInInitial) {
+      setAdvancedMode(true);
+    }
+  }, [hasAdvancedInInitial]);
 
   useEffect(() => {
     if (!hasAdvancedInInitial && coachConfig?.config_entrenamiento) {
@@ -63,7 +71,7 @@ export default function WorkoutBuilder({ initialData, highlightExerciseId, onClo
       nombre: ex.ejercicio?.nombre || catalogNameById.get(String(ex.id_ejercicio)) || '',
       series_esperadas: ex.series_esperadas,
       reps_esperadas: ex.reps_esperadas,
-      descanso_segundos: ex.descanso_segundos || 60,
+      descanso_segundos: ex.descanso_segundos ?? 60,
       nota_entrenador: ex.nota_entrenador || '',
       series_aproximacion: ex.series_aproximacion || 0,
       detalle_aproximacion: ex.detalle_aproximacion || '',
@@ -179,7 +187,9 @@ export default function WorkoutBuilder({ initialData, highlightExerciseId, onClo
             id_ejercicio: ex.id_ejercicio,
             series_esperadas: parseInt(ex.series_esperadas) || 1,
             reps_esperadas: parseInt(ex.reps_esperadas) || 1,
-            descanso_segundos: ex.descanso_segundos ? (parseInt(ex.descanso_segundos) || 0) : null,
+            descanso_segundos: ex.descanso_segundos !== '' && ex.descanso_segundos !== null && ex.descanso_segundos !== undefined
+              ? Math.max(0, parseInt(ex.descanso_segundos, 10) || 0)
+              : null,
             nota_entrenador: ex.nota_entrenador || null,
             series_aproximacion: parseInt(ex.series_aproximacion) || 0,
             detalle_aproximacion: ex.detalle_aproximacion?.trim() || null,
@@ -398,7 +408,7 @@ export default function WorkoutBuilder({ initialData, highlightExerciseId, onClo
                             <input
                               type="number"
                               min="0"
-                              max="6"
+                              max="10"
                               value={ex.series_aproximacion ?? 0}
                               onChange={e => updateExercise(dIndex, exIndex, 'series_aproximacion', e.target.value)}
                               className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1.5 text-xs text-center text-amber-300 focus:border-amber-500 outline-none"

@@ -1125,7 +1125,20 @@ export default function CoachDashboard() {
                   <div className="flex justify-between items-start">
                     <div>
                       <h3 className="text-sm font-semibold text-zinc-200">{rut.nombre_rutina}</h3>
-                      <p className="text-xs text-blue-400 mt-1 font-mono">v{rut.version_id}</p>
+                      <div className="flex items-center gap-2 mt-1 flex-wrap">
+                        <p className="text-xs text-blue-400 font-mono">v{rut.version_id}</p>
+                        {(rut.dias || []).some(d => (d.ejercicios || []).some(ex =>
+                          (ex.series_aproximacion && ex.series_aproximacion > 0) ||
+                          Boolean(ex.detalle_aproximacion) ||
+                          Boolean(ex.tipo_intensidad) ||
+                          Boolean(ex.reps_min) ||
+                          Boolean(ex.reps_max)
+                        )) && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 border border-emerald-500/40 text-emerald-400">
+                            Modo Pro
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div className="flex gap-2">
                       <button

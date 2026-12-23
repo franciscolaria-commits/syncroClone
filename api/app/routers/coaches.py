@@ -1261,21 +1261,36 @@ def suspend_student(
 
 
 # ==========================================
-# ENDPOINT DE IMPORTACIÃ“N DE RUTINAS
+# ENDPOINT DE IMPORTACIÓN DE RUTINAS (CLÁSICO + MODO PRO)
 # ==========================================
 
+import re
 from pydantic import BaseModel
+from app.routers.exercises import invalidate_exercise_cache
 
 class ImportSetItem(BaseModel):
     peso_usado: float = 0.0
     reps_logradas: int = 0
+    tipo_serie: Optional[str] = "efectiva"
+    rir: Optional[float] = None
+    rpe: Optional[float] = None
 
 class ImportEjercicioItem(BaseModel):
     nombre_ejercicio: str
     series: int = 3
     reps_objetivo: str = "10"
+    reps_esperadas: Optional[int] = None
+    reps_min: Optional[int] = None
+    reps_max: Optional[int] = None
+    descanso_segundos: Optional[int] = 60
+    nota_entrenador: Optional[str] = None
+    series_aproximacion: Optional[int] = 0
+    detalle_aproximacion: Optional[str] = None
+    tipo_intensidad: Optional[str] = None
+    valor_intensidad_objetivo: Optional[float] = None
     peso_sugerido: float = 0.0
-    rir: int | None = None
+    rir: Optional[float] = None
+    rpe: Optional[float] = None
     historial: list[ImportSetItem] = []
 
 class ImportDiaItem(BaseModel):
@@ -1283,11 +1298,101 @@ class ImportDiaItem(BaseModel):
     ejercicios: list[ImportEjercicioItem] = []
 
 class ImportRoutineRequest(BaseModel):
-    id_alumno: str | None = None
+    id_alumno: Optional[str] = None
     nombre_rutina: str
     frecuencia_semanal: int = 3
     asignar_al_alumno: bool = True
     dias: list[ImportDiaItem] = []
+
+
+def _normalize_imported_exercise(ex_item: ImportEjercicioItem) -> dict:
+    """
+    Normaliza todos los campos Clásicos y de Modo Pro (WorkoutBuilder) para un ejercicio importado.
+    """
+    reps_min_val = int(ex_item.reps_min) if ex_item.reps_min and int(ex_item.reps_min) > 0 else None
+    reps_max_val = int(ex_item.reps_max) if ex_item.reps_max and int(ex_item.reps_max) > 0 else None
+
+    reps_num = int(ex_item.reps_esperadas) if ex_item.reps_esperadas and int(ex_item.reps_esperadas) > 0 else None
+    raw_reps_str = str(ex_item.reps_objetivo or "").strip()
+
+    if raw_reps_str:
+        range_match = re.search(r"(\d+)\s*(?:[-–—/]|a|al|to)\s*(\d+)", raw_reps_str, flags=re.IGNORECASE)
+        if range_match:
+            r_a = int(range_match.group(1))
+            r_b = int(range_match.group(2))
+            if r_a > 0 and r_b > 0:
+                if r_a > r_b:
+                    r_a, r_b = r_b, r_a
+                if reps_min_val is None and reps_max_val is None and r_a != r_b:
+                    reps_min_val = r_a
+                    reps_max_val = r_b
+                if reps_num is None:
+                    reps_num = r_a
+        elif reps_num is None:
+            single_match = re.search(r"(\d+)", raw_reps_str)
+            if single_match:
+                reps_num = int(single_match.group(1))
+
+    if reps_min_val and reps_max_val and reps_min_val > reps_max_val:
+        reps_min_val, reps_max_val = reps_max_val, reps_min_val
+
+    if reps_num is None:
+        reps_num = reps_min_val or reps_max_val or 10
+
+    descanso_val = (
+        max(0, int(ex_item.descanso_segundos))
+        if ex_item.descanso_segundos is not None
+        else 60
+    )
+    nota_clean = (ex_item.nota_entrenador or "").strip() or None
+
+    detalle_aprox_clean = (ex_item.detalle_aproximacion or "").strip() or None
+    series_aprox_val = max(0, int(ex_item.series_aproximacion or 0))
+    if series_aprox_val == 0 and detalle_aprox_clean:
+        parts = [p.strip() for p in re.split(r"[,;/+]+", detalle_aprox_clean) if p.strip()]
+        series_aprox_val = max(1, len(parts))
+
+    raw_tipo = (ex_item.tipo_intensidad or "").strip().lower()
+    tipo_int = None
+    val_int = None
+
+    if raw_tipo in ("rir", "rpe"):
+        tipo_int = raw_tipo
+        if ex_item.valor_intensidad_objetivo is not None:
+            val_int = float(ex_item.valor_intensidad_objetivo)
+        elif tipo_int == "rir" and ex_item.rir is not None:
+            val_int = float(ex_item.rir)
+        elif tipo_int == "rpe" and ex_item.rpe is not None:
+            val_int = float(ex_item.rpe)
+    elif ex_item.rir is not None:
+        tipo_int = "rir"
+        val_int = float(ex_item.rir)
+    elif ex_item.rpe is not None:
+        tipo_int = "rpe"
+        val_int = float(ex_item.rpe)
+
+    es_modo_pro = bool(
+        series_aprox_val > 0
+        or detalle_aprox_clean
+        or tipo_int
+        or reps_min_val is not None
+        or reps_max_val is not None
+    )
+
+    return {
+        "series_esperadas": max(1, int(ex_item.series or 1)),
+        "reps_esperadas": max(1, int(reps_num)),
+        "reps_min": reps_min_val,
+        "reps_max": reps_max_val,
+        "descanso_segundos": descanso_val,
+        "nota_entrenador": nota_clean,
+        "series_aproximacion": series_aprox_val,
+        "detalle_aproximacion": detalle_aprox_clean,
+        "tipo_intensidad": tipo_int,
+        "valor_intensidad_objetivo": val_int,
+        "es_modo_pro": es_modo_pro,
+    }
+
 
 @router.post("/import_routine")
 def import_routine(
@@ -1296,8 +1401,8 @@ def import_routine(
     current_user: Usuario = Depends(get_current_user)
 ):
     """
-    Importa una rutina completa con historial desde el frontend (archivo parseado).
-    Crea ejercicios si no existen, construye la rutina, y registra el historial.
+    Importa una rutina completa (Modo Clásico o Modo Pro) con historial opcional desde el frontend.
+    Crea ejercicios si no existen, construye la rutina con todos los campos de WorkoutBuilder y registra el historial.
     """
     if current_user.rol != "entrenador":
         raise HTTPException(status_code=403, detail="Solo entrenadores pueden importar rutinas")
@@ -1334,7 +1439,7 @@ def import_routine(
             # Buscar ejercicio global (id_entrenador = null)
             ejercicio_global = db.query(models.Ejercicio).filter(
                 models.Ejercicio.id_entrenador == None,
-                models.Ejercicio.nombre.ilike(ex_item.nombre_ejercicio.strip())
+                models.Ejercicio.nombre.ilike(nombre_clean)
             ).first()
 
             if ejercicio_global:
@@ -1345,7 +1450,7 @@ def import_routine(
             # Buscar ejercicio propio del entrenador
             ejercicio_propio = db.query(models.Ejercicio).filter(
                 models.Ejercicio.id_entrenador == current_user.id_usuario,
-                models.Ejercicio.nombre.ilike(ex_item.nombre_ejercicio.strip())
+                models.Ejercicio.nombre.ilike(nombre_clean)
             ).first()
 
             if ejercicio_propio:
@@ -1356,7 +1461,7 @@ def import_routine(
             # Crear ejercicio nuevo del entrenador
             nuevo = models.Ejercicio(
                 id_ejercicio=uuid.uuid4(),
-                nombre=ex_item.nombre_ejercicio.strip(),
+                nombre=nombre_clean,
                 descripcion="Importado desde archivo",
                 categoria="General",
                 id_entrenador=current_user.id_usuario
@@ -1367,18 +1472,21 @@ def import_routine(
             created_exercises.append(nuevo.nombre)
 
     # 3. Crear la rutina
+    frecuencia_clean = min(7, max(1, int(data.frecuencia_semanal or 3)))
     rutina = models.Rutina(
         id_rutina=uuid.uuid4(),
         id_entrenador=current_user.id_usuario,
-        nombre_rutina=data.nombre_rutina.strip(),
-        frecuencia_semanal=data.frecuencia_semanal,
+        nombre_rutina=data.nombre_rutina.strip() or "Rutina Importada",
+        frecuencia_semanal=frecuencia_clean,
+        version_id=1,
         is_active=True
     )
     db.add(rutina)
     db.flush()
 
-    # 4. Crear los días y ejercicios de la rutina
+    # 4. Crear los días y ejercicios de la rutina (incluyendo todos los campos Modo Pro)
     rutina_ejercicio_map = {}  # (dia_idx, nombre_lower) -> id_rutina_ejercicio
+    ejercicios_modo_pro = 0
 
     for dia_idx, dia in enumerate(data.dias):
         nombre_dia = dia.nombre_dia.strip() if dia.nombre_dia.strip() else f"Día {dia_idx + 1}"
@@ -1397,22 +1505,25 @@ def import_routine(
             if not id_ejercicio:
                 continue
 
-            # Parsear reps_objetivo: si es "8-10" tomamos el primer número
-            reps_num = 10
-            try:
-                reps_str = str(ex_item.reps_objetivo).split('-')[0].strip()
-                reps_num = int(float(reps_str))
-            except (ValueError, AttributeError):
-                reps_num = 10
+            norm_ex = _normalize_imported_exercise(ex_item)
+            if norm_ex["es_modo_pro"]:
+                ejercicios_modo_pro += 1
 
             rutina_ejercicio = models.RutinaEjercicio(
                 id_rutina_ejercicio=uuid.uuid4(),
                 id_dia=rutina_dia.id_dia,
                 id_ejercicio=id_ejercicio,
-                series_esperadas=max(1, ex_item.series),
-                reps_esperadas=max(1, reps_num),
+                series_esperadas=norm_ex["series_esperadas"],
+                reps_esperadas=norm_ex["reps_esperadas"],
+                descanso_segundos=norm_ex["descanso_segundos"],
                 orden=ex_idx + 1,
-                nota_entrenador=f"RIR: {ex_item.rir}" if ex_item.rir is not None else None
+                nota_entrenador=norm_ex["nota_entrenador"],
+                series_aproximacion=norm_ex["series_aproximacion"],
+                detalle_aproximacion=norm_ex["detalle_aproximacion"],
+                reps_min=norm_ex["reps_min"],
+                reps_max=norm_ex["reps_max"],
+                tipo_intensidad=norm_ex["tipo_intensidad"],
+                valor_intensidad_objetivo=norm_ex["valor_intensidad_objetivo"],
             )
             db.add(rutina_ejercicio)
             db.flush()
@@ -1433,15 +1544,17 @@ def import_routine(
                     continue
 
                 sets_validos = [s for s in ex_item.historial if s.reps_logradas > 0]
-                for s in sets_validos:
-                    dia_valid_sets.append((id_re, id_ej, s))
-                    # Calcular e1RM para historial
-                    peso = max(0.0, float(s.peso_usado))
-                    reps = max(1, int(s.reps_logradas))
-                    e1rm = peso * (1.0 + 0.0333 * reps)
-                    if id_ej:
-                        if id_ej not in max_e1rm_by_ejercicio or e1rm > max_e1rm_by_ejercicio[id_ej]:
-                            max_e1rm_by_ejercicio[id_ej] = e1rm
+                for orden_idx, s in enumerate(sets_validos, start=1):
+                    tipo_serie = "aproximacion" if (s.tipo_serie or "").lower() == "aproximacion" else "efectiva"
+                    dia_valid_sets.append((id_re, id_ej, s, tipo_serie, orden_idx))
+                    # Solo series efectivas alimentan e1RM / récords
+                    if tipo_serie == "efectiva":
+                        peso = max(0.0, float(s.peso_usado))
+                        reps = max(1, int(s.reps_logradas))
+                        e1rm = peso * (1.0 + 0.0333 * reps)
+                        if id_ej and peso > 0:
+                            if id_ej not in max_e1rm_by_ejercicio or e1rm > max_e1rm_by_ejercicio[id_ej]:
+                                max_e1rm_by_ejercicio[id_ej] = e1rm
 
             if dia_valid_sets:
                 sesion = models.EntrenamientoSesion(
@@ -1456,14 +1569,17 @@ def import_routine(
                 db.flush()
                 sesiones_creadas += 1
 
-                for id_re, _, set_item in dia_valid_sets:
+                for id_re, _, set_item, tipo_serie, orden_idx in dia_valid_sets:
                     set_real = models.EntrenamientoSetReal(
                         id_set=uuid.uuid4(),
                         id_sesion=sesion.id_sesion,
                         id_rutina_ejercicio=id_re,
                         peso_usado=max(0.0, float(set_item.peso_usado)),
                         reps_logradas=max(0, int(set_item.reps_logradas)),
-                        rpe=None
+                        tipo_serie=tipo_serie,
+                        orden_serie=orden_idx,
+                        rir=float(set_item.rir) if set_item.rir is not None else None,
+                        rpe=float(set_item.rpe) if set_item.rpe is not None else None,
                     )
                     db.add(set_real)
 
@@ -1495,6 +1611,9 @@ def import_routine(
 
     db.commit()
 
+    if created_exercises:
+        invalidate_exercise_cache(current_user.id_usuario)
+
     # Refrescar vistas materializadas de forma independiente con rollback seguro si alguna falla
     for mv_name in ("mv_rep_maxes", "mv_student_progress_chart"):
         try:
@@ -1512,7 +1631,9 @@ def import_routine(
         "ejercicios_reutilizados": reused_exercises,
         "dias_creados": len(data.dias),
         "sesiones_historial_creadas": sesiones_creadas,
-        "asignada_al_alumno": asignada
+        "asignada_al_alumno": asignada,
+        "modo_pro_detectado": ejercicios_modo_pro > 0,
+        "ejercicios_modo_pro": ejercicios_modo_pro,
     }
 
 

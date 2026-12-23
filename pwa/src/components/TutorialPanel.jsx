@@ -214,10 +214,10 @@ export default function TutorialPanel({ userType = 'coach', onStartInteractiveTo
                     <div className="w-8 h-8 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center font-bold text-zinc-300 flex-shrink-0">2</div>
                     <div>
                       <h4 className="font-bold text-zinc-200 mb-1 flex items-center gap-2">
-                        <ClipboardList className="w-4 h-4 text-zinc-400" /> Crear una Rutina
+                        <ClipboardList className="w-4 h-4 text-zinc-400" /> Crear o Importar una Rutina (Clásica o Modo Pro)
                       </h4>
                       <p className="text-sm text-zinc-400">
-                        En el menú superior (o lateral), hace clic en el botón <strong className="text-indigo-400">Crear Rutina</strong>. Podrás ponerle nombre a la rutina e ir agregando días y los ejercicios correspondientes en cada día, seleccionar con qué frecuencia realizar la rutina y hasta el descanso entre series.
+                        En el menú superior (o lateral), hacé clic en <strong className="text-indigo-400">Crear Rutina</strong> para armarla en el Workout Builder (con soporte de <strong>Modo Pro</strong>: series y guía de aproximación, rango de repeticiones, RIR/RPE objetivo, descansos y notas), o tocá <strong className="text-emerald-400">Importar Rutina</strong> para subir archivos Excel, CSV, Word o PDF de uno o múltiples alumnos detectando automáticamente todos los campos de Modo Pro.
                       </p>
                     </div>
                   </div>

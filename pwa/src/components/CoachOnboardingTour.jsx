@@ -173,7 +173,7 @@ const TOUR_STEPS = [
     icon: ClipboardList,
     title: '10. Rutinas Clásicas o Pro (Aprox. y RIR/RPE)',
     description:
-      'Usa "Crear Rutina" para trabajar de forma clásica o activar el Modo Pro (series de aproximación, RIR/RPE objetivo y rango de reps), o usa "Importar Rutina" desde Excel, CSV, Word o PDF.',
+      'Usa "Crear Rutina" para trabajar de forma clásica o activar el Modo Pro (series y guía de aproximación, RIR/RPE objetivo y rango de reps), o usa "Importar Rutina" desde Excel, CSV, Word o PDF con detección automática de todos los campos de Modo Pro.',
     target: '[data-tour="routine-actions"]',
     fallbackTarget: '[data-tour="mobile-menu-btn"]',
     panel: 'routines',

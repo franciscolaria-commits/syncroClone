@@ -263,7 +263,13 @@ def duplicate_routine(
                     reps_esperadas=old_ej.reps_esperadas,
                     descanso_segundos=old_ej.descanso_segundos,
                     orden=old_ej.orden,
-                    nota_entrenador=old_ej.nota_entrenador
+                    nota_entrenador=old_ej.nota_entrenador,
+                    series_aproximacion=old_ej.series_aproximacion or 0,
+                    detalle_aproximacion=old_ej.detalle_aproximacion,
+                    reps_min=old_ej.reps_min,
+                    reps_max=old_ej.reps_max,
+                    tipo_intensidad=old_ej.tipo_intensidad,
+                    valor_intensidad_objetivo=old_ej.valor_intensidad_objetivo,
                 ))
         
         if dias_a_insertar:
